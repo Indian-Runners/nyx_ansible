@@ -785,5 +785,107 @@
         "writeprivileges": ["admin"]
       }
     }
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-map-demo",
+    "source": {"area": "menus", "item": "Map Demo", "en": "Map Demo", "fr": "Carte démo"}
+  },
+  {
+    "index": "nyx_demo_sites",
+    "id": "site-paris",
+    "source": {
+      "name": "Paris", "city": "Paris", "country": "France",
+      "status": "online", "location": "48.8566,2.3522"
+    }
+  },
+  {
+    "index": "nyx_demo_sites",
+    "id": "site-lyon",
+    "source": {
+      "name": "Lyon", "city": "Lyon", "country": "France",
+      "status": "online", "location": "45.7640,4.8357"
+    }
+  },
+  {
+    "index": "nyx_demo_sites",
+    "id": "site-marseille",
+    "source": {
+      "name": "Marseille", "city": "Marseille", "country": "France",
+      "status": "maintenance", "location": "43.2965,5.3698"
+    }
+  },
+  {
+    "index": "nyx_demo_sites",
+    "id": "site-lille",
+    "source": {
+      "name": "Lille", "city": "Lille", "country": "France",
+      "status": "online", "location": "50.6292,3.0573"
+    }
+  },
+  {
+    "index": "nyx_demo_sites",
+    "id": "site-bordeaux",
+    "source": {
+      "name": "Bordeaux", "city": "Bordeaux", "country": "France",
+      "status": "online", "location": "44.8378,-0.5792"
+    }
+  },
+  {
+    "index": "nyx_demo_sites",
+    "id": "site-toulouse",
+    "source": {
+      "name": "Toulouse", "city": "Toulouse", "country": "France",
+      "status": "offline", "location": "43.6047,1.4442"
+    }
+  },
+  {
+    "index": "nyx_demo_sites",
+    "id": "site-brussels",
+    "source": {
+      "name": "Brussels", "city": "Brussels", "country": "Belgium",
+      "status": "online", "location": "50.8503,4.3517"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-map-demo",
+    "source": {
+      "category": "Admin",
+      "subcategory": "Configuration",
+      "type": "generic-table",
+      "title": "Map Demo",
+      "icon": "map-marked-alt",
+      "order": 10207,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "graphicChecked": false,
+      "mapChecked": true,
+      "config": {
+        "doc_type": "_doc",
+        "index": "nyx_demo_sites",
+        "timefield": "",
+        "headercolumns": [
+          {"field": "name", "title": "Name", "type": "text"},
+          {"field": "city", "title": "City", "type": "text"},
+          {"field": "country", "title": "Country", "type": "keyword"},
+          {"field": "status", "title": "Status", "type": "keyword"},
+          {"field": "location", "title": "Location", "type": "text"}
+        ],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": ["admin"],
+        "mapfield": "location",
+        "mapzoom": 5,
+        "maplat": 46.5,
+        "maplong": 2.5,
+        "transparency": 0,
+        "functionfields": "status",
+        "colorfunction": "if (x.status === 'online') return 'green'; if (x.status === 'maintenance') return 'orange'; return 'red';",
+        "iconfunction": ""
+      }
+    }
   }
 ]

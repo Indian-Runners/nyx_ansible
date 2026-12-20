@@ -947,5 +947,41 @@
         }
       }
     }
+  },
+  {
+    "name": "nyx_demo_sites",
+    "body": {
+      "index_patterns": [
+        "nyx_demo_sites*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "name": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "city": {
+              "type": "keyword"
+            },
+            "country": {
+              "type": "keyword"
+            },
+            "status": {
+              "type": "keyword"
+            },
+            "location": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
   }
 ]
