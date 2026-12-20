@@ -106,7 +106,7 @@
     port: "{{ item }}"
     proto: tcp
   loop: >-
-    {{ ['OpenSSH', '80', nyx_https_port | string] + (nyx_ufw_extra_ports | map('string') | list) }}
+    {{ [ansible_port | default(22) | string, '80', nyx_https_port | string] + (nyx_ufw_extra_ports | map('string') | list) }}
   when: nyx_manage_ufw | bool
 
 - name: Enable the firewall by default, deny incoming

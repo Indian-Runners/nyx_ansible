@@ -17,7 +17,7 @@ nyx_env_files:
   - { src: config/nyx/scheduler.env.j2, dest: nyx/scheduler.env }
   - { src: config/nyx/ws_server.env.j2, dest: nyx/ws_server.env }
   - { src: config/nyx/jaspercreator.env.j2, dest: nyx/jaspercreator.env }
-  - { src: config/nyx/matrix.env.j2, dest: nyx/matrix.env }
+  - { src: config/nyx/matrix.env.j2, dest: nyx/matrix.env, module: matrix_bridge }
 
 # Static files copied into the instance tree. `once: true` means the file is
 # only written when absent, so a live edit (Kaoto routes, Node-RED flows)
@@ -30,7 +30,7 @@ nyx_static_files:
   - { src: camels/camelworker2/routes/camelworker2.camel.yaml, dest: "{{ nyx_base_dir }}/camels/camelworker2/routes/camelworker2.camel.yaml", mode: "0644", once: true }
   - { src: alertmanager.yml, dest: "{{ nyx_base_dir }}/alertmanager.yml", mode: "0644" }
   - { src: prometheus-rules.yml, dest: "{{ nyx_base_dir }}/prometheus-rules.yml", mode: "0644" }
-  - { src: matrix-bridge/bridge.py, dest: "{{ nyx_base_dir }}/matrix-bridge/bridge.py", mode: "0644" }
+  - { src: matrix-bridge/bridge.py, dest: "{{ nyx_base_dir }}/matrix-bridge/bridge.py", mode: "0644", module: matrix_bridge }
   - { src: nodered/package.json, dest: "{{ nyx_base_dir }}/nodered/package.json", mode: "0644", once: true }
   - { src: nodered/settings.js, dest: "{{ nyx_base_dir }}/nodered/settings.js", mode: "0644", once: true }
   - { src: grafana-dashboards/nyx-platform.json, dest: "{{ nyx_base_dir }}/grafana-shared/dashboards/nyx-platform.json", mode: "0644" }

@@ -33,9 +33,15 @@
 
 - name: Elasticsearch health
   ansible.builtin.command:
-    argv: >-
-      [docker, run, --rm, --network, "{{ nyx_verify_docker_network }}", "{{ nyx_verify_curl_image }}",
-       -sS, "{{ nyx_verify_es_url }}/_cluster/health"]
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_verify_docker_network }}"
+      - "{{ nyx_verify_curl_image }}"
+      - -sS
+      - "{{ nyx_verify_es_url }}/_cluster/health"
   register: nyx_verify_es
   changed_when: false
 

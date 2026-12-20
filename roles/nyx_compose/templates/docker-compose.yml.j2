@@ -20,7 +20,12 @@ services:
       ES_JAVA_OPTS: "-Xms{{ n.heap }} -Xmx{{ n.heap }}"
       cluster.name: "{{ nyx_es_cluster_name }}"
       cluster.routing.allocation.enable: "all"
-      discovery.seed_hosts: "elasticsearch"
+{% if nyx_es_nodes | length == 1 %}
+      discovery.type: "single-node"
+{% else %}
+      discovery.seed_hosts: "{{ nyx_es_nodes | map(attribute='name') | join(',') }}"
+      cluster.initial_master_nodes: "{{ nyx_es_nodes | selectattr('roles', 'search', 'master') | map(attribute='node_name') | join(',') }}"
+{% endif %}
       xpack.security.enabled: "false"
       TAKE_FILE_OWNERSHIP: "true"
       indices.query.bool.max_clause_count: 50000
@@ -35,7 +40,6 @@ services:
         hard: 65536
     volumes:
       - "{{ nyx_base_dir }}/{{ n.name }}:/usr/share/elasticsearch/data"
-      - "{{ nyx_base_dir }}/{{ n.name }}-config:/usr/share/elasticsearch/config"
     deploy:
       resources:
         limits:

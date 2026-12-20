@@ -2,9 +2,15 @@
 # ── 1. Elasticsearch must answer before anything is seeded ───────────────────
 - name: Wait for Elasticsearch to answer
   ansible.builtin.command:
-    argv: >-
-      [docker, run, --rm, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
-       -sS, "{{ nyx_es_url }}/_cluster/health"]
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - "{{ nyx_es_url }}/_cluster/health"
   register: nyx_es_health
   until: >-
     nyx_es_health.rc == 0
@@ -16,6 +22,71 @@
 - name: Show the cluster health
   ansible.builtin.debug:
     msg: "Elasticsearch: {{ (nyx_es_health.stdout | from_json).cluster_name }} is {{ (nyx_es_health.stdout | from_json).status }}"
+
+# The API workers initialize their Elasticsearch version at import time. On a
+# fresh host they may have started before Elasticsearch was ready; restart the
+# service once Elasticsearch is healthy if it still does not answer.
+- name: Check the REST API answers
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - --max-time
+      - "5"
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - "{{ nyx_api_url }}/api/v1/config"
+  register: nyx_api_probe
+  until: nyx_api_probe.stdout | trim == '200'
+  retries: 3
+  delay: 4
+  changed_when: false
+  failed_when: false
+
+- name: Restart the REST API when it did not initialize
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ nyx_stack_project }}"
+      - -f
+      - "{{ nyx_compose_file }}"
+      - restart
+      - nyx_restapi
+  when: nyx_api_probe.stdout | trim != '200'
+  changed_when: true
+
+- name: Wait for the REST API to answer after restart
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - --max-time
+      - "5"
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - "{{ nyx_api_url }}/api/v1/config"
+  register: nyx_api_probe_after
+  until: nyx_api_probe_after.stdout | trim == '200'
+  retries: 12
+  delay: 5
+  changed_when: false
+  when: nyx_api_probe.stdout | trim != '200'
 
 # ── 2. Index lifecycle: the idempotent bootstrap one-shot ────────────────────
 - name: Apply the ILM policies (nyx_apicalls-*, nyx_authfail-*)
@@ -36,9 +107,20 @@
 # ── 3. Core indices ──────────────────────────────────────────────────────────
 - name: Probe the core indices
   ansible.builtin.command:
-    argv: >-
-      [docker, run, --rm, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
-       -sS, -o, /dev/null, -w, "%{http_code}", -I, "{{ nyx_es_url }}/{{ item }}"]
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - -I
+      - "{{ nyx_es_url }}/{{ item }}"
   loop: "{{ nyx_core_indices }}"
   register: nyx_index_probe
   changed_when: false
@@ -46,9 +128,21 @@
 
 - name: Create the missing core indices
   ansible.builtin.command:
-    argv: >-
-      [docker, run, --rm, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
-       -sS, -X, PUT, -o, /dev/null, -w, "%{http_code}", "{{ nyx_es_url }}/{{ item.item }}"]
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - "{{ nyx_es_url }}/{{ item.item }}"
   loop: "{{ nyx_index_probe.results }}"
   loop_control:
     label: "{{ item.item }}"
@@ -58,20 +152,42 @@
 # ── 4. The first administrator: closed until its owner chooses a password ────
 - name: Check the administrator account
   ansible.builtin.command:
-    argv: >-
-      [docker, run, --rm, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
-       -sS, -o, /dev/null, -w, "%{http_code}", -I,
-       "{{ nyx_es_url }}/nyx_user/_doc/{{ nyx_admin.login }}"]
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - -I
+      - "{{ nyx_es_url }}/nyx_user/_doc/{{ nyx_admin.login }}"
   register: nyx_admin_probe
   changed_when: false
   failed_when: false
 
 - name: Create the administrator account (no password, mustResetPassword)
   ansible.builtin.command:
-    argv: >-
-      [docker, run, --rm, -i, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
-       -sS, -X, PUT, -H, "Content-Type: application/json", --data-binary, "@-",
-       "{{ nyx_es_url }}/nyx_user/_doc/{{ nyx_admin.login }}"]
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/nyx_user/_doc/{{ nyx_admin.login }}"
     stdin: "{{ lookup('ansible.builtin.template', 'seed/admin-user.json.j2') }}"
   when: nyx_admin_probe.stdout | trim == '404'
   changed_when: true
@@ -122,10 +238,17 @@
 
     - name: Wait for the REST API to accept the token
       ansible.builtin.command:
-        argv: >-
-          [docker, run, --rm, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
-           -sS, "{{ nyx_api_url }}/api/v1/config/export?indices=nyx_privilege",
-           -H, "Authorization: Bearer {{ nyx_bundle_token }}"]
+        argv:
+          - docker
+          - run
+          - --rm
+          - --network
+          - "{{ nyx_docker_network }}"
+          - "{{ nyx_curl_image }}"
+          - -sS
+          - "{{ nyx_api_url }}/api/v1/config/export?indices=nyx_privilege"
+          - -H
+          - "Authorization: Bearer {{ nyx_bundle_token }}"
       register: nyx_api_probe
       until: >-
         nyx_api_probe.rc == 0
@@ -138,11 +261,24 @@
 
     - name: Plan the bundle import (dry run)
       ansible.builtin.command:
-        argv: >-
-          [docker, run, --rm, -i, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
-           -sS, -X, POST, -H, "Content-Type: application/json",
-           -H, "Authorization: Bearer {{ nyx_bundle_token }}", --data-binary, "@-",
-           "{{ nyx_api_url }}/api/v1/config/import"]
+        argv:
+          - docker
+          - run
+          - --rm
+          - -i
+          - --network
+          - "{{ nyx_docker_network }}"
+          - "{{ nyx_curl_image }}"
+          - -sS
+          - -X
+          - POST
+          - -H
+          - "Content-Type: application/json"
+          - -H
+          - "Authorization: Bearer {{ nyx_bundle_token }}"
+          - --data-binary
+          - "@-"
+          - "{{ nyx_api_url }}/api/v1/config/import"
         stdin: "{{ lookup('ansible.builtin.file', nyx_config_bundle) }}"
       register: nyx_bundle_plan
       changed_when: false
@@ -154,11 +290,24 @@
 
     - name: Apply the bundle
       ansible.builtin.command:
-        argv: >-
-          [docker, run, --rm, -i, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
-           -sS, -X, POST, -H, "Content-Type: application/json",
-           -H, "Authorization: Bearer {{ nyx_bundle_token }}", --data-binary, "@-",
-           "{{ nyx_api_url }}/api/v1/config/import?apply=1"]
+        argv:
+          - docker
+          - run
+          - --rm
+          - -i
+          - --network
+          - "{{ nyx_docker_network }}"
+          - "{{ nyx_curl_image }}"
+          - -sS
+          - -X
+          - POST
+          - -H
+          - "Content-Type: application/json"
+          - -H
+          - "Authorization: Bearer {{ nyx_bundle_token }}"
+          - --data-binary
+          - "@-"
+          - "{{ nyx_api_url }}/api/v1/config/import?apply=1"
         stdin: "{{ lookup('ansible.builtin.file', nyx_config_bundle) }}"
       register: nyx_bundle_apply
       changed_when: true

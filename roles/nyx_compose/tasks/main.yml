@@ -1,4 +1,11 @@
 ---
+- name: Create the Matrix bridge directory when the module is enabled
+  ansible.builtin.file:
+    path: "{{ nyx_base_dir }}/matrix-bridge"
+    state: directory
+    mode: "0755"
+  when: nyx_modules.matrix_bridge | default(false)
+
 - name: Copy the static configuration files
   ansible.builtin.copy:
     src: "{{ item.src }}"
@@ -8,6 +15,7 @@
   loop: "{{ nyx_static_files }}"
   loop_control:
     label: "{{ item.dest }}"
+  when: item.module is not defined or (nyx_modules[item.module] | default(false))
   notify: Reconcile the stack
 
 - name: Render the Prometheus scrape configuration
@@ -35,6 +43,7 @@
   loop: "{{ nyx_env_files }}"
   loop_control:
     label: "{{ item.dest }}"
+  when: item.module is not defined or (nyx_modules[item.module] | default(false))
   notify: Reconcile the stack
 
 - name: Render the compose file

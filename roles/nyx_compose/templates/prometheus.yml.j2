@@ -31,10 +31,12 @@ scrape_configs:
   - job_name: 'alertmanager'
     static_configs:
       - targets: ['alertmanager:9093']
+{% if nyx_modules.matrix_bridge %}
   # The Matrix bridge exposes /metrics: without it a dead bridge goes unnoticed
   - job_name: 'matrix_bridge'
     static_configs:
       - targets: ['matrix_bridge:8099']
+{% endif %}
   # NYX API application metrics (/api/v1/metrics, Prometheus format)
   - job_name: 'nyx_rest'
     metrics_path: /api/v1/metrics

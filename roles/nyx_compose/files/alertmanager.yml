@@ -1,7 +1,7 @@
 # Alertmanager de la plateforme NYX.
 #
-# Reçoit les 26 règles de prometheus-rules.yml et les publie dans Matrix via matrix_bridge
-# (Alertmanager n'a pas de récepteur Matrix natif).
+# Reçoit les règles de prometheus-rules.yml. Le récepteur par défaut ne fait rien :
+# les notifications externes (Matrix, email, etc.) se branchent ici si nécessaire.
 #
 # Politique : une alerte critique part seule et vite, une alerte de confort est regroupée.
 # Les règles d'inhibition évitent la cascade — un nœud qui quitte le cluster produit à lui seul
@@ -10,7 +10,7 @@ global:
   resolve_timeout: 5m
 
 route:
-  receiver: matrix
+  receiver: default
   group_by: ['alertname', 'severity']
   group_wait: 30s
   group_interval: 5m
@@ -18,17 +18,17 @@ route:
   routes:
     # Le battement quotidien : s'il cesse, c'est la chaîne qui est cassée.
     - matchers: ['alertname="Watchdog"']
-      receiver: matrix
+      receiver: default
       group_wait: 10s
       group_interval: 1m
       repeat_interval: 24h
     - matchers: ['severity="critical"']
-      receiver: matrix
+      receiver: default
       group_wait: 10s
       group_interval: 2m
       repeat_interval: 30m
     - matchers: ['severity="warning"']
-      receiver: matrix
+      receiver: default
       group_wait: 2m
       group_interval: 15m
       repeat_interval: 12h
@@ -60,7 +60,4 @@ inhibit_rules:
     target_matchers: ['alertname=~"NyxDependencyDown|NyxBrokerStale|NyxErrorRateHigh"']
 
 receivers:
-  - name: matrix
-    webhook_configs:
-      - url: http://matrix_bridge:8099/alert
-        send_resolved: true
+  - name: default

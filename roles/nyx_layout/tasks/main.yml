@@ -17,3 +17,16 @@
     group: "1000"
     mode: "0755"
   loop: "{{ nyx_layout_es_dirs }}"
+
+# Grafana runs as uid 472 and must be able to write its database and plugins.
+- name: Hand the Grafana directories to uid 472
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "472"
+    group: "472"
+    mode: "0755"
+  loop:
+    - "{{ nyx_base_dir }}/grafana"
+    - "{{ nyx_base_dir }}/grafananyx"
+    - "{{ nyx_base_dir }}/grafananyx-plugins"

@@ -29,6 +29,8 @@ nyx_layout_dirs:
   - "{{ nyx_base_dir }}/notebooks/lambdas/runner_1"
   - "{{ nyx_base_dir }}/notebooks/reports"
   - "{{ nyx_base_dir }}/reportrunner/generatedreports"
+  - "{{ nyx_base_dir }}/slm"
+  - "{{ nyx_base_dir }}/scripts"
   # Grafana
   - "{{ nyx_base_dir }}/grafana"
   - "{{ nyx_base_dir }}/grafananyx"

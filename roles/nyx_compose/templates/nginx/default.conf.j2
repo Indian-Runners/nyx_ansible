@@ -1084,6 +1084,7 @@ server {
           proxy_redirect off;
     }
 
+{% if nyx_modules.kaoto %}
 #========= KAOTO (Apache Camel visual designer)
 # Session-gated: any account holding the `kaoto` privilege (or admin) reaches
 # the designer. Kaoto has no backend of its own, so this block is the only
@@ -1136,4 +1137,5 @@ server {
         deny all;
       }
     }
+{% endif %}
 }
