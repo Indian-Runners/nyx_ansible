@@ -95,7 +95,7 @@ nyx_images:
   grafananyx: grafana/grafana-enterprise:13.2.4-ubuntu
   ilm_bootstrap: curlimages/curl:8.23.0
   grafana_db_syncer: alpine@sha256:5b10f432ef3da1b8d4c7eb6c487f2f5a8f096bc91145e68878dd4a5019afde11
-  nodered: nodered/node-red:5.0.10-24
+  nodered: nodered/node-red:5.0.10-24-minimal
   kaoto: quay.io/kaotoio/kaoto-app@sha256:d6e396b61b1f74bcdac00f9a7d69d2848ead059626ebaa0d3f4d5059e36b0486
   kaoto_files: snuids/kaoto-files:v2.3
   cerebro: lmenezes/cerebro:0.9.4
@@ -103,7 +103,7 @@ nyx_images:
   nyx_logs: snuids/nyx_logs:v1.5
   nyx_controls: snuids/nyx_controls:v1.5
   amqc: snuids/activemq-amqcmonitoring:v6.3.3
-  redis: redis:7.4.2
+  redis: redis:7.4.2-alpine
   redis_commander: rediscommander/redis-commander@sha256:19cd0c49f418779fa2822a0496c5e6516d0c792effc39ed20089e6268477e40a
   postgres: postgres:18.7
   nyx_restapi: snuids/nyx_rest:v3.23.5
