@@ -193,7 +193,7 @@ nyx_admin:
   mail: admin@example.org
   firstname: Administrator
   privileges: ["admin"]
-  language: fr
+  language: en
 
 # Controller-side path of a nyx-config-bundle JSON used to seed the design
 # (nyx_app, nyx_indice, nyx_privilege, nyx_filter, nyx_translation,

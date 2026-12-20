@@ -146,6 +146,8 @@
      and item.value.mappings.get('properties', {}).get('module', {}).get('type', '') != 'keyword')
     or (item.key.startswith('nyx_apicalls-')
         and item.value.mappings.get('properties', {}).get('method', {}).get('type', '') != 'keyword')
+    or (item.key == 'nyx_datasource'
+        and item.value.mappings.get('properties', {}).get('description', {}).get('type', '') != 'keyword')
 
 - name: Recreate base indices whose mapping predates the index templates
   ansible.builtin.command:
@@ -162,6 +164,34 @@
       - "{{ nyx_es_url }}/{{ item }}"
   loop: "{{ nyx_bad_base_indices | default([]) }}"
   changed_when: true
+
+- name: Ensure the report and lambda bootstrap indices exist
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - "{{ nyx_es_url }}/{{ item }}"
+  loop:
+    - nyx_reporttask-0000.00
+    - nyx_reportperiodic
+    - nyx_reportlog
+    - nyx_lambdalog
+    - nyx_lambda
+  register: nyx_bootstrap_index_result
+  changed_when: >-
+    nyx_bootstrap_index_result.stdout is defined
+    and (nyx_bootstrap_index_result.stdout | from_json).acknowledged | default(false)
+  failed_when: >-
+    nyx_bootstrap_index_result.stdout is defined
+    and not ((nyx_bootstrap_index_result.stdout | from_json).acknowledged | default(false))
+    and (((nyx_bootstrap_index_result.stdout | from_json).error | default({})).type | default('')) != 'resource_already_exists_exception'
 
 # ── 2. Index lifecycle: the idempotent bootstrap one-shot ────────────────────
 - name: Apply the ILM policies (nyx_apicalls-*, nyx_authfail-*)
@@ -309,6 +339,49 @@
     nyx_kibana_app_update.stdout is defined
     and ((nyx_kibana_app_update.stdout | from_json).result | default('')) not in ['noop', 'updated']
 
+- name: Seed the example lambda notebook
+  ansible.builtin.copy:
+    src: lambdas/nyx_example.ipynb
+    dest: "{{ nyx_base_dir }}/notebooks/lambdas/runner_1/nyx_example.ipynb"
+    owner: root
+    group: root
+    mode: "0644"
+  register: nyx_example_lambda_file
+
+- name: Publish the JupyterLab external app with its token
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/nyx_app/_doc/app-jupylab"
+    stdin: >-
+      {{ {'category': 'apps',
+          'config': {'headercolumns': [], 'tableFieldsToDownload': [], 'tableFieldsToFilter': [],
+                     'writeprivileges': [], 'queryfilters': [],
+                     'url': './jupylab/?token=' ~ nyx_sec.jupyter_token},
+          'icon': 'code', 'order': 1000, 'privileges': ['admin'],
+          'queryBarChecked': false, 'queryFilterChecked': false,
+          'title': 'JupyterLab', 'type': 'external'} | to_json }}
+  register: nyx_jupyterlab_app
+  changed_when: false
+  failed_when: >-
+    nyx_jupyterlab_app.stdout is defined
+    and ((nyx_jupyterlab_app.stdout | from_json).result | default('')) not in ['created', 'updated']
+  no_log: true
+  when: nyx_modules.jupylab | default(false)
+
 # ── 3b. UI CSS document (/api/v1/ui_css reads nyx_config/_doc/nyx_css) ──────
 - name: Read the UI CSS document
   ansible.builtin.command:
@@ -415,6 +488,36 @@
   changed_when: false
   failed_when: false
   no_log: true
+
+- name: Align the administrator account language with the configured default
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - POST
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/nyx_user/_update/{{ nyx_admin.login }}"
+    stdin: "{{ {'doc': {'language': nyx_admin.language}} | to_json }}"
+  register: nyx_admin_language_update
+  changed_when: >-
+    nyx_admin_language_update.stdout is defined
+    and ((nyx_admin_language_update.stdout | from_json).result | default('')) == 'updated'
+  failed_when: >-
+    nyx_admin_language_update.stdout is defined
+    and ((nyx_admin_language_update.stdout | from_json).result | default('')) not in ['noop', 'updated']
+  when: >-
+    nyx_admin_probe.stdout | trim != '404'
+    and (((nyx_admin_doc.stdout | from_json)._source.language | default('')) != nyx_admin.language)
 
 - name: Check whether the administrator has a password
   ansible.builtin.set_fact:

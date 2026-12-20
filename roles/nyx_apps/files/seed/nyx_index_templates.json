@@ -2,67 +2,141 @@
   {
     "name": "nyx_module_info",
     "body": {
-      "index_patterns": ["nyx_module_info*"],
+      "index_patterns": [
+        "nyx_module_info*"
+      ],
       "priority": 100,
       "template": {
         "mappings": {
           "properties": {
-            "@timestamp": {"type": "date"},
-            "alive": {"type": "long"},
+            "@timestamp": {
+              "type": "date"
+            },
+            "alive": {
+              "type": "long"
+            },
             "amqclientversion": {
               "type": "text",
-              "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
-            },
-            "clients": {
-              "properties": {
-                "clients": {"type": "long"},
-                "port": {"type": "long"},
-                "name": {
-                  "type": "text",
-                  "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
                 }
               }
             },
-            "color": {"type": "keyword"},
-            "connections": {"type": "long"},
-            "error": {"type": "keyword"},
-            "errors": {"type": "long"},
-            "eventtype": {"type": "keyword"},
-            "heartbeaterrors": {"type": "long"},
+            "clients": {
+              "properties": {
+                "clients": {
+                  "type": "long"
+                },
+                "port": {
+                  "type": "long"
+                },
+                "name": {
+                  "type": "text",
+                  "fields": {
+                    "keyword": {
+                      "type": "keyword",
+                      "ignore_above": 256
+                    }
+                  }
+                }
+              }
+            },
+            "color": {
+              "type": "keyword"
+            },
+            "connections": {
+              "type": "long"
+            },
+            "error": {
+              "type": "keyword"
+            },
+            "errors": {
+              "type": "long"
+            },
+            "eventtype": {
+              "type": "keyword"
+            },
+            "heartbeaterrors": {
+              "type": "long"
+            },
             "icon": {
               "type": "text",
-              "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
             },
-            "internalerrors": {"type": "long"},
+            "internalerrors": {
+              "type": "long"
+            },
             "lambdas": {
               "properties": {
                 "file": {
                   "type": "text",
-                  "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+                  "fields": {
+                    "keyword": {
+                      "type": "keyword",
+                      "ignore_above": 256
+                    }
+                  }
                 },
                 "function": {
                   "type": "text",
-                  "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+                  "fields": {
+                    "keyword": {
+                      "type": "keyword",
+                      "ignore_above": 256
+                    }
+                  }
                 }
               }
             },
-            "messages": {"type": "long"},
-            "module": {"type": "keyword"},
+            "messages": {
+              "type": "long"
+            },
+            "module": {
+              "type": "keyword"
+            },
             "platform": {
               "type": "text",
-              "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
             },
             "queue": {
               "type": "text",
-              "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
             },
             "starttime": {
               "type": "text",
-              "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
             },
-            "starttimets": {"type": "date"},
-            "type": {"type": "keyword"},
-            "version": {"type": "keyword"}
+            "starttimets": {
+              "type": "date"
+            },
+            "type": {
+              "type": "keyword"
+            },
+            "version": {
+              "type": "keyword"
+            }
           }
         }
       }
@@ -71,27 +145,804 @@
   {
     "name": "nyx_apicalls",
     "body": {
-      "index_patterns": ["nyx_apicalls*"],
+      "index_patterns": [
+        "nyx_apicalls*"
+      ],
       "priority": 100,
       "template": {
         "mappings": {
           "properties": {
-            "@timestamp": {"type": "date"},
+            "@timestamp": {
+              "type": "date"
+            },
             "agent": {
               "properties": {
-                "browser": {"type": "keyword"},
-                "language": {"type": "keyword"},
-                "platform": {"type": "keyword"},
-                "string": {"type": "keyword"},
-                "version": {"type": "keyword"}
+                "browser": {
+                  "type": "keyword"
+                },
+                "language": {
+                  "type": "keyword"
+                },
+                "platform": {
+                  "type": "keyword"
+                },
+                "string": {
+                  "type": "keyword"
+                },
+                "version": {
+                  "type": "keyword"
+                }
               }
             },
-            "error": {"type": "keyword"},
-            "method": {"type": "keyword"},
-            "timespan": {"type": "long"},
-            "token": {"type": "keyword"},
-            "url": {"type": "keyword"},
-            "user": {"type": "keyword"}
+            "error": {
+              "type": "keyword"
+            },
+            "method": {
+              "type": "keyword"
+            },
+            "timespan": {
+              "type": "long"
+            },
+            "token": {
+              "type": "keyword"
+            },
+            "url": {
+              "type": "keyword"
+            },
+            "user": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_reportdef",
+    "body": {
+      "index_patterns": [
+        "nyx_reportdef*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "title": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "description": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "reportType": {
+              "type": "keyword"
+            },
+            "icon": {
+              "type": "keyword"
+            },
+            "exec": {
+              "type": "keyword"
+            },
+            "jasper": {
+              "type": "keyword"
+            },
+            "notebook": {
+              "type": "keyword"
+            },
+            "datasource": {
+              "type": "keyword"
+            },
+            "output": {
+              "type": "keyword"
+            },
+            "privileges": {
+              "type": "keyword"
+            },
+            "generatePDF": {
+              "type": "boolean"
+            },
+            "parameters": {
+              "properties": {
+                "name": {
+                  "type": "keyword"
+                },
+                "title": {
+                  "type": "keyword"
+                },
+                "type": {
+                  "type": "keyword"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_reporttask",
+    "body": {
+      "index_patterns": [
+        "nyx_reporttask*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "@timestamp": {
+              "type": "date"
+            },
+            "id": {
+              "type": "keyword"
+            },
+            "privileges": {
+              "type": "keyword"
+            },
+            "report": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "creds": {
+              "properties": {
+                "token": {
+                  "type": "keyword"
+                },
+                "user": {
+                  "properties": {
+                    "id": {
+                      "type": "keyword"
+                    },
+                    "login": {
+                      "type": "keyword"
+                    },
+                    "user": {
+                      "type": "keyword"
+                    },
+                    "language": {
+                      "type": "keyword"
+                    },
+                    "firstname": {
+                      "type": "text",
+                      "fields": {
+                        "keyword": {
+                          "type": "keyword",
+                          "ignore_above": 256
+                        }
+                      }
+                    },
+                    "lastname": {
+                      "type": "text",
+                      "fields": {
+                        "keyword": {
+                          "type": "keyword",
+                          "ignore_above": 256
+                        }
+                      }
+                    },
+                    "mail": {
+                      "type": "text",
+                      "fields": {
+                        "keyword": {
+                          "type": "keyword",
+                          "ignore_above": 256
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "treatment": {
+              "properties": {
+                "status": {
+                  "type": "keyword"
+                },
+                "creation": {
+                  "type": "date"
+                },
+                "start": {
+                  "type": "date"
+                },
+                "end": {
+                  "type": "date"
+                },
+                "duration": {
+                  "type": "double"
+                },
+                "error": {
+                  "type": "text",
+                  "fields": {
+                    "keyword": {
+                      "type": "keyword",
+                      "ignore_above": 256
+                    }
+                  }
+                }
+              }
+            },
+            "downloads": {
+              "properties": {
+                "extension": {
+                  "type": "keyword"
+                },
+                "url": {
+                  "type": "keyword"
+                }
+              }
+            },
+            "task": {
+              "properties": {
+                "mailingList": {
+                  "type": "keyword"
+                },
+                "mailingListCc": {
+                  "type": "keyword"
+                },
+                "mailingListCci": {
+                  "type": "keyword"
+                },
+                "mailSubject": {
+                  "type": "keyword"
+                },
+                "mailTemplate": {
+                  "type": "text"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_reportperiodic",
+    "body": {
+      "index_patterns": [
+        "nyx_reportperiodic*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "title": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "icon": {
+              "type": "keyword"
+            },
+            "report": {
+              "type": "keyword"
+            },
+            "nextRun": {
+              "type": "date"
+            },
+            "mailSubject": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "mailTemplate": {
+              "type": "text"
+            },
+            "mailingList": {
+              "type": "keyword"
+            },
+            "trigger": {
+              "properties": {
+                "type": {
+                  "type": "keyword"
+                },
+                "time": {
+                  "type": "keyword"
+                },
+                "days": {
+                  "type": "long"
+                },
+                "config": {
+                  "type": "long"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_reportlog",
+    "body": {
+      "index_patterns": [
+        "nyx_reportlog*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "@timestamp": {
+              "type": "date"
+            },
+            "logs": {
+              "type": "text"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_lambda",
+    "body": {
+      "index_patterns": [
+        "nyx_lambda"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "@timestamp": {
+              "type": "date"
+            },
+            "runner": {
+              "type": "keyword"
+            },
+            "file": {
+              "type": "keyword"
+            },
+            "saveinput": {
+              "type": "boolean"
+            },
+            "topics": {
+              "type": "keyword"
+            },
+            "restapi": {
+              "type": "keyword"
+            },
+            "crontab": {
+              "type": "keyword"
+            },
+            "interval": {
+              "type": "double"
+            },
+            "runs": {
+              "type": "long"
+            },
+            "errors": {
+              "type": "long"
+            },
+            "crashed": {
+              "type": "long"
+            },
+            "orgfunction": {
+              "type": "keyword"
+            },
+            "function": {
+              "type": "keyword"
+            },
+            "newcode": {
+              "type": "text"
+            },
+            "type_icon": {
+              "type": "keyword"
+            },
+            "type": {
+              "type": "keyword"
+            },
+            "result_icon": {
+              "type": "keyword"
+            },
+            "running_icon": {
+              "type": "keyword"
+            },
+            "lastrun": {
+              "type": "date"
+            },
+            "nextrun": {
+              "type": "date"
+            },
+            "return": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "duration": {
+              "type": "double"
+            },
+            "log_uuid": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_lambdalog",
+    "body": {
+      "index_patterns": [
+        "nyx_lambdalog*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "@timestamp": {
+              "type": "date"
+            },
+            "function": {
+              "type": "keyword"
+            },
+            "runner": {
+              "type": "keyword"
+            },
+            "logs": {
+              "type": "text"
+            },
+            "return": {
+              "type": "text"
+            },
+            "duration": {
+              "type": "double"
+            },
+            "errors": {
+              "type": "long"
+            },
+            "crashed": {
+              "type": "long"
+            },
+            "inputuuid": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "docker_status",
+    "body": {
+      "index_patterns": [
+        "docker_status*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "@timestamp": {
+              "type": "date"
+            },
+            "cpu_percent": {
+              "type": "float"
+            },
+            "created": {
+              "type": "date"
+            },
+            "image": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "memory_used": {
+              "type": "float"
+            },
+            "memory_used_mb": {
+              "type": "long"
+            },
+            "name": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "node": {
+              "type": "keyword"
+            },
+            "result_icon": {
+              "type": "keyword"
+            },
+            "shortname": {
+              "type": "keyword"
+            },
+            "started": {
+              "type": "date"
+            },
+            "status": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_datasource",
+    "body": {
+      "index_patterns": [
+        "nyx_datasource*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "description": {
+              "type": "keyword"
+            },
+            "type": {
+              "type": "keyword"
+            },
+            "query": {
+              "type": "text"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_app",
+    "body": {
+      "index_patterns": [
+        "nyx_app*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "category": {
+              "type": "keyword"
+            },
+            "subcategory": {
+              "type": "keyword"
+            },
+            "title": {
+              "type": "keyword"
+            },
+            "type": {
+              "type": "keyword"
+            },
+            "icon": {
+              "type": "keyword"
+            },
+            "order": {
+              "type": "long"
+            },
+            "privileges": {
+              "type": "keyword"
+            },
+            "apptags": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_privilege",
+    "body": {
+      "index_patterns": [
+        "nyx_privilege*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "name": {
+              "type": "keyword"
+            },
+            "value": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_filter",
+    "body": {
+      "index_patterns": [
+        "nyx_filter*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "name": {
+              "type": "keyword"
+            },
+            "value": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_indice",
+    "body": {
+      "index_patterns": [
+        "nyx_indice*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "indicepattern": {
+              "type": "keyword"
+            },
+            "filtercolumn": {
+              "type": "keyword"
+            },
+            "privileges": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_translation",
+    "body": {
+      "index_patterns": [
+        "nyx_translation*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "area": {
+              "type": "keyword"
+            },
+            "item": {
+              "type": "keyword"
+            },
+            "en": {
+              "type": "text"
+            },
+            "fr": {
+              "type": "text"
+            },
+            "el": {
+              "type": "text"
+            },
+            "nl": {
+              "type": "text"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_user",
+    "body": {
+      "index_patterns": [
+        "nyx_user*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "login": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "mail": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "firstname": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "lastname": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "language": {
+              "type": "keyword"
+            },
+            "privileges": {
+              "type": "keyword"
+            },
+            "filters": {
+              "type": "keyword"
+            },
+            "mustResetPassword": {
+              "type": "boolean"
+            },
+            "doublePhase": {
+              "type": "boolean"
+            },
+            "phone": {
+              "type": "keyword"
+            },
+            "id": {
+              "type": "keyword"
+            },
+            "user": {
+              "type": "keyword"
+            },
+            "conexion_source": {
+              "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_config",
+    "body": {
+      "index_patterns": [
+        "nyx_config*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "file": {
+              "type": "text"
+            }
           }
         }
       }

@@ -153,9 +153,10 @@ runs in CI beside `ansible-lint`.
   `playbooks/deploy.yml --check --diff`, adopt one service at a time, and note
   that `nyx_stack_project` differs (`docker-compose` there).
 - The nginx configuration is not gated per module (see *Modules*).
-- Grafana 13 ignores file-provisioned dashboards (unified storage): the JSON is
-  copied to `grafana-shared/dashboards/` for reference and loaded by API or UI
-  (`roles/nyx_compose/files/grafana-dashboards/`).
+- Grafana dashboards (`nyx-platform`, `nyx-machine`) are provisioned from
+  `roles/nyx_compose/files/grafana-dashboards/` via the file provider;
+  `grafana_db_syncer` mirrors the database into grafananyx for the read-only
+  default app (up to one minute delay).
 - `matrix_bridge` and `ssh_attacks` need values that only an operator has
   (`nyx_env.matrix_*`, the `ssh-attacks/geolite2` GeoIP databases).
 - `jupylab` pulls the published `snuids/jupyterlab:v1.1.0`; the production instance still

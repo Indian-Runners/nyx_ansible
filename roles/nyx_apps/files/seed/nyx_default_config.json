@@ -284,5 +284,182 @@
       "reportType": "notebook",
       "title": "Example Notebook Report"
     }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-logs",
+    "source": {
+      "category": "apps",
+      "config": {
+        "headercolumns": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": [],
+        "queryfilters": [],
+        "url": "./logs/"
+      },
+      "icon": "file-alt",
+      "order": 53,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "title": "Logs",
+      "type": "external"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-docker",
+    "source": {
+      "autoRefreshTime": 10000,
+      "category": "Admin",
+      "subcategory": "Docker",
+      "type": "generic-table",
+      "title": "Docker",
+      "icon": "cube",
+      "order": 10701,
+      "privileges": ["admin"],
+      "queryBarChecked": true,
+      "queryFilterChecked": false,
+      "downloadChecked": true,
+      "multipleDeletionSelectorType": true,
+      "config": {
+        "doc_type": "_doc",
+        "editorComponent": "DockerEditor",
+        "index": "docker_status",
+        "headercolumns": [
+          {"field": "name", "title": "Name", "type": "text"},
+          {"field": "image", "title": "Image", "type": "text"},
+          {"field": "created", "title": "Created", "type": "date", "format": "DD/MM/YYYY HH:mm:ss"},
+          {"field": "started", "title": "Started", "type": "date", "format": "DD/MM/YYYY HH:mm:ss"},
+          {"field": "status", "title": "Status", "type": "text"},
+          {"field": "result_icon", "title": "Result", "type": "text", "format": "icon"}
+        ],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
+      }
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-activity",
+    "source": {
+      "category": "Admin",
+      "subcategory": "Modules",
+      "type": "internal",
+      "title": "Activity",
+      "icon": "chart-line",
+      "order": 1000,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "config": {
+        "controller": "Activity",
+        "headercolumns": [],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
+      }
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "activity-calls",
+    "source": {
+      "category": "Admin",
+      "subcategory": "Modules",
+      "type": "generic-table",
+      "title": "Calls",
+      "icon": "list",
+      "order": 1002,
+      "privileges": ["admin"],
+      "queryBarChecked": true,
+      "queryFilterChecked": false,
+      "graphicChecked": true,
+      "timeSelectorChecked": true,
+      "downloadChecked": true,
+      "config": {
+        "headercolumns": [
+          {"field": "@timestamp", "type": "date", "title": "@timestamp"},
+          {"field": "method", "type": "keyword", "title": "method"},
+          {"field": "timespan", "type": "long", "title": "timespan"},
+          {"field": "user", "type": "keyword", "title": "user"},
+          {"field": "url", "type": "keyword", "title": "url"},
+          {"field": "error", "type": "keyword", "title": "error"}
+        ],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": [],
+        "queryfilters": [],
+        "index": "nyx_apicalls*",
+        "timefield": "@timestamp"
+      }
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-lambda",
+    "source": {
+      "autoRefreshTime": 10000,
+      "category": "Admin",
+      "subcategory": "Modules",
+      "type": "generic-table",
+      "title": "Lambdas",
+      "icon": "file-code",
+      "order": 1003,
+      "privileges": ["admin"],
+      "queryBarChecked": true,
+      "queryFilterChecked": false,
+      "downloadChecked": false,
+      "multipleDeletionSelectorType": true,
+      "config": {
+        "doc_type": "_doc",
+        "editorComponent": "LambdaEditor",
+        "index": "nyx_lambda",
+        "headercolumns": [
+          {"field": "type", "title": "Type", "type": "text"},
+          {"field": "runner", "title": "Runner", "type": "text"},
+          {"field": "file", "title": "File", "type": "text"},
+          {"field": "orgfunction", "title": "Function", "type": "text"},
+          {"field": "lastrun", "title": "Last run", "type": "date", "format": "DD/MM/YYYY HH:mm:ss"},
+          {"field": "duration", "title": "Duration", "type": "double", "format": "0.[00]"},
+          {"field": "runs", "title": "Runs", "type": "long"},
+          {"field": "errors", "title": "Errors", "type": "long"},
+          {"field": "result_icon", "title": "Result", "type": "text", "format": "icon"}
+        ],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": ["admin"]
+      }
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-machine",
+    "source": {
+      "category": "apps",
+      "config": {
+        "headercolumns": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": [],
+        "queryfilters": [],
+        "url": "./grafana/d/nyx-machine/nyx-machine"
+      },
+      "icon": "tachometer-alt",
+      "order": 50,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "timeSelectorChecked": true,
+      "timeRefresh": true,
+      "timeRefreshValue": "30s",
+      "title": "Machine",
+      "type": "grafana"
+    }
   }
 ]
