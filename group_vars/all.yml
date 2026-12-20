@@ -97,7 +97,7 @@ nyx_images:
   kaoto: quay.io/kaotoio/kaoto-app@sha256:d6e396b61b1f74bcdac00f9a7d69d2848ead059626ebaa0d3f4d5059e36b0486
   kaoto_files: snuids/kaoto-files:v2.3
   cerebro: lmenezes/cerebro:0.9.4
-  jupylab: jupyter-lab-image
+  jupylab: snuids/jupyterlab:v1.1.0
   nyx_logs: snuids/nyx_logs:v1.5
   nyx_controls: snuids/nyx_controls:v1.5
   amqc: snuids/activemq-amqcmonitoring:v6.3.3

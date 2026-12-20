@@ -156,4 +156,5 @@ runs in CI beside `ansible-lint`.
   (`roles/nyx_compose/files/grafana-dashboards/`).
 - `matrix_bridge` and `ssh_attacks` need values that only an operator has
   (`nyx_env.matrix_*`, the `ssh-attacks/geolite2` GeoIP databases).
-- The default `jupyter-lab-image` tag is a local image name (no registry).
+- `jupylab` pulls the published `snuids/jupyterlab:v1.1.0`; the production instance still
+  runs the older locally built `jupyter-lab-image` until its compose is switched.
