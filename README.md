@@ -23,22 +23,35 @@ roles/nyx_compose     templates compose + env files + nginx + Prometheus + Grafa
 roles/nyx_apps        ES health, ILM bootstrap, core indices, admin account, config bundle, PostgreSQL
 roles/nyx_verify      assertions: services running, cluster not red, HTTPS 200, API version
 tests/render-compose.yml  renders everything with docker compose config -q (no daemon, no root)
+docs/configuration.md     step-by-step guide to prepare inventory, secrets, TLS, modules and validation
 ```
 
 ## Quick start
+
+See [docs/configuration.md](docs/configuration.md) for the full configuration
+procedure (variable precedence, local inventory, TLS, modules, secrets, checks,
+and post-deploy operations).
 
 ```bash
 pip install ansible-core              # or your distribution's ansible
 ansible-galaxy collection install -r requirements.yml
 
-# 1. describe the instance
-cp group_vars/vault.yml.example group_vars/vault.yml
-ansible-vault encrypt group_vars/vault.yml      # fill in only what you have
-$EDITOR inventory/prod.yml group_vars/all.yml host_vars/energy.yml
+# 1. describe the instance in a local, gitignored inventory
+cp inventory/prod.yml inventory/prod.local.yml
+$EDITOR inventory/prod.local.yml      # host, domain, TLS, ES sizing, modules
 
-# 2. rehearse, then run
-ansible-playbook playbooks/site.yml -i inventory/prod.yml --check --diff --ask-vault-pass
-ansible-playbook playbooks/site.yml -i inventory/prod.yml --ask-vault-pass
+# 2. optional operator secrets (skip if all secrets can be generated on host)
+cp group_vars/vault.yml.example group_vars/vault.yml
+$EDITOR group_vars/vault.yml          # fill only the keys you need
+ansible-vault encrypt group_vars/vault.yml
+
+# 3. validate, rehearse, then run
+ansible-inventory -i inventory/prod.local.yml --graph
+ansible-playbook playbooks/site.yml -i inventory/prod.local.yml --syntax-check
+ansible-playbook tests/render-compose.yml
+ansible-playbook playbooks/site.yml -i inventory/prod.local.yml --check --diff
+ansible-playbook playbooks/site.yml -i inventory/prod.local.yml
+# add --ask-vault-pass to the last two commands when group_vars/vault.yml exists
 ```
 
 Tags select a slice of the run:
@@ -62,6 +75,8 @@ Tags select a slice of the run:
 | `nyx_base_dir` | `/data/nyx` | everything the containers bind-mount lives under it |
 | `nyx_timezone` | `Europe/Paris` | `TZ` of every service |
 | `nyx_stack_project` | `nyx` | compose project name (container prefixes) |
+| `nyx_manage_ufw`, `nyx_ufw_extra_ports` | `true`, `[]` | UFW allows SSH, 80 and `nyx_https_port`; add extra ports here |
+| `nyx_manage_swap`, `nyx_swap_size_mb` | `true`, `2048` | swap file management |
 | `nyx_modules.*` | see file | `false` removes the module's services from the compose file |
 | `nyx_es_nodes` | 1 master + 3 data | names, roles, heap, memory limit, one data dir each |
 | `nyx_images.*` | see file | image tag per service — the single source of truth |
