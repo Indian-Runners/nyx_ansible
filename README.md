@@ -121,7 +121,9 @@ names it resolved.
    missing), aligns the Logs/Lambdas menus, seeds the UI stylesheet in
    `nyx_config/_doc/nyx_css` from `roles/nyx_apps/files/nyx_css.css`, and imports
    the example Docker stats Kibana dashboard from
-   `roles/nyx_apps/files/kibana/nyx-docker-stats.ndjson` when `kibana` is enabled.
+   `roles/nyx_apps/files/kibana/nyx-docker-stats.ndjson` when `kibana` is enabled,
+   and seeds the PostgreSQL demo schema/data from
+   `roles/nyx_apps/files/postgres/demo_schema.sql`.
 4. Creates the first administrator with the generated `admin_password` from
    `nyx_secrets` (`mustResetPassword: true`): the first login with that password
    forces the owner to choose a new one. Retrieve it on the host with
@@ -155,10 +157,10 @@ runs in CI beside `ansible-lint`.
   `playbooks/deploy.yml --check --diff`, adopt one service at a time, and note
   that `nyx_stack_project` differs (`docker-compose` there).
 - The nginx configuration is not gated per module (see *Modules*).
-- Grafana dashboards (`nyx-platform`, `nyx-machine`) are provisioned from
-  `roles/nyx_compose/files/grafana-dashboards/` via the file provider;
-  `grafana_db_syncer` mirrors the database into grafananyx for the read-only
-  default app (up to one minute delay).
+- Grafana dashboards (`nyx-platform`, `nyx-machine`, `node-exporter-full`) are
+  provisioned from `roles/nyx_compose/files/grafana-dashboards/` via the file
+  provider; `grafana_db_syncer` mirrors the database into grafananyx for the
+  read-only default apps (up to one minute delay).
 - `matrix_bridge` and `ssh_attacks` need values that only an operator has
   (`nyx_env.matrix_*`, the `ssh-attacks/geolite2` GeoIP databases).
 - `jupylab` pulls the published `snuids/jupyterlab:v1.1.0`; the production instance still

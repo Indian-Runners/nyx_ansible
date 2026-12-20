@@ -297,7 +297,7 @@
         "tableFieldsToFilter": [],
         "writeprivileges": [],
         "queryfilters": [],
-        "url": "./logs/?token=TOKEN&api=API&path=/logs&lang=LANG"
+        "url": "./logs/?token=TOKEN&api=/API&path=/logs&lang=LANG"
       },
       "icon": "file-medical-alt",
       "order": 1000,
@@ -713,5 +713,77 @@
     "index": "nyx_translation",
     "id": "menu-machine",
     "source": {"area": "menus", "item": "Machine", "en": "Machine", "fr": "Machine"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-monitoring",
+    "source": {"area": "menus", "item": "Monitoring", "en": "Monitoring", "fr": "Supervision"}
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-monitoring",
+    "source": {
+      "category": "Admin",
+      "subcategory": "Monitoring",
+      "type": "grafana",
+      "title": "Monitoring",
+      "icon": "chart-line",
+      "order": 1000,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "timeSelectorChecked": true,
+      "timeRefresh": true,
+      "timeRefreshValue": "1m",
+      "config": {
+        "headercolumns": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": [],
+        "queryfilters": [],
+        "url": "./grafana/d/rYdddlPWk/node-exporter-full"
+      }
+    }
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-postgres",
+    "source": {"area": "menus", "item": "Postgres", "en": "Postgres", "fr": "Postgres"}
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-pg-demo",
+    "source": {
+      "category": "Admin",
+      "subcategory": "Postgres",
+      "type": "pgsql-generic-table",
+      "title": "Demo Postgres",
+      "icon": "database",
+      "order": 1000,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "config": {
+        "controller": "PGGenericTable",
+        "database": "nyx",
+        "databaseType": "postgres",
+        "index": "demo_servers",
+        "pkey": "id",
+        "sql": "select * from demo_servers",
+        "headercolumns": [
+          {"field": "name", "title": "Name", "type": "generic"},
+          {"field": "environment", "title": "Environment", "type": "generic"},
+          {"field": "region", "title": "Region", "type": "generic"},
+          {"field": "cpu_cores", "title": "CPU", "type": "generic"},
+          {"field": "memory_gb", "title": "Memory (GB)", "type": "generic"},
+          {"field": "status", "title": "Status", "type": "generic"},
+          {"field": "owner", "title": "Owner", "type": "generic"}
+        ],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": ["admin"]
+      }
+    }
   }
 ]

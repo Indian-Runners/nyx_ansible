@@ -337,7 +337,7 @@
         icon: file-medical-alt
         order: 1000
         config:
-          url: "./logs/?token=TOKEN&api=API&path=/logs&lang=LANG"
+          url: "./logs/?token=TOKEN&api=/API&path=/logs&lang=LANG"
     - id: app-lambda
       doc:
         category: Admin
@@ -897,3 +897,25 @@
     label: "{{ item.item }}"
   when: item.stdout | trim != '1'
   changed_when: true
+
+- name: Seed the PostgreSQL demo schema and sample data
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ nyx_stack_project }}"
+      - -f
+      - "{{ nyx_compose_file }}"
+      - exec
+      - -T
+      - postgres
+      - psql
+      - -U
+      - "{{ nyx_env.pg_login }}"
+      - -d
+      - "{{ nyx_env.pg_database }}"
+      - -v
+      - ON_ERROR_STOP=1
+    stdin: "{{ lookup('ansible.builtin.file', role_path ~ '/files/postgres/demo_schema.sql') }}"
+  changed_when: false
