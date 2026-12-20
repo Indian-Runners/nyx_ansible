@@ -289,17 +289,18 @@
     "index": "nyx_app",
     "id": "app-logs",
     "source": {
-      "category": "apps",
+      "category": "Admin",
+      "subcategory": "Logs",
       "config": {
         "headercolumns": [],
         "tableFieldsToDownload": [],
         "tableFieldsToFilter": [],
         "writeprivileges": [],
         "queryfilters": [],
-        "url": "./logs/"
+        "url": "./logs/?token=TOKEN&api=API&path=/logs&lang=LANG"
       },
-      "icon": "file-alt",
-      "order": 53,
+      "icon": "file-medical-alt",
+      "order": 1000,
       "privileges": ["admin"],
       "queryBarChecked": false,
       "queryFilterChecked": false,
@@ -405,11 +406,11 @@
     "source": {
       "autoRefreshTime": 10000,
       "category": "Admin",
-      "subcategory": "Modules",
+      "subcategory": "Lambdas",
       "type": "generic-table",
       "title": "Lambdas",
-      "icon": "file-code",
-      "order": 1003,
+      "icon": "code",
+      "order": 1002,
       "privileges": ["admin"],
       "queryBarChecked": true,
       "queryFilterChecked": false,
@@ -461,5 +462,256 @@
       "title": "Machine",
       "type": "grafana"
     }
+  },
+  {
+    "index": "nyx_app",
+    "id": "admin-landing",
+    "source": {
+      "category": "Admin",
+      "subcategory": "Configuration",
+      "type": "internal",
+      "title": "LandingPage",
+      "icon": "home",
+      "order": 20000,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "config": {
+        "controller": "LandingPage",
+        "headercolumns": [],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
+      }
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "admin-datasource",
+    "source": {
+      "category": "Admin",
+      "subcategory": "Configuration",
+      "type": "generic-table",
+      "title": "Datasource",
+      "icon": "database",
+      "order": 10206,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "config": {
+        "doc_type": "_doc",
+        "editorComponent": "SQLEditor",
+        "index": "nyx_datasource",
+        "headercolumns": [
+          {"field": "_id", "title": "_id", "type": "_id"},
+          {"field": "_source.description", "title": "Description", "type": "text"},
+          {"field": "_source.query", "title": "Query", "type": "text"}
+        ],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "timefield": "",
+        "writeprivileges": ["admin"]
+      }
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "admin-translations",
+    "source": {
+      "category": "Admin",
+      "subcategory": "Configuration",
+      "type": "generic-table",
+      "title": "Translations",
+      "icon": "language",
+      "order": 30000,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "config": {
+        "doc_type": "_doc",
+        "index": "nyx_translation",
+        "headercolumns": [
+          {"field": "_source.area", "title": "Area", "type": "text"},
+          {"field": "_source.item", "title": "Item", "type": "text"},
+          {"field": "_source.en", "title": "EN", "type": "text"},
+          {"field": "_source.fr", "title": "FR", "type": "text"}
+        ],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": ["admin"]
+      }
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "admin-indices",
+    "source": {
+      "category": "Admin",
+      "subcategory": "Configuration",
+      "type": "generic-table",
+      "title": "Indices",
+      "icon": "sitemap",
+      "order": 10205,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "config": {
+        "doc_type": "_doc",
+        "index": "nyx_indice",
+        "headercolumns": [
+          {"field": "_source.indicepattern", "title": "Pattern", "type": "text"},
+          {"field": "_source.filtercolumn", "title": "Filter column", "type": "text"},
+          {"field": "_source.privileges", "title": "Privileges", "type": "text"}
+        ],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": ["admin"]
+      }
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-docker-dashboard",
+    "source": {
+      "category": "Admin",
+      "subcategory": "Docker",
+      "type": "kibana",
+      "title": "Dashboard",
+      "icon": "chart-bar",
+      "order": 12000,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "timeSelectorChecked": true,
+      "timeSelectorType": "day",
+      "config": {
+        "kibanaId": "nyx-docker-stats",
+        "url": "./kibananyx/app/dashboards#/view/nyx-docker-stats?embed=true&_g=(refreshInterval:(pause:!t,value:0),time:(from:now-7d,mode:quick,to:now))",
+        "shorturl": "./kibananyx/app/dashboards#/view/nyx-docker-stats?embed=true&_g=(refreshInterval:(pause:!t,value:0),time:(from:now-7d,mode:quick,to:now))",
+        "headercolumns": [],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
+      }
+    }
+  },
+  {
+    "index": "nyx_indice",
+    "id": "example-docker",
+    "source": {
+      "indicepattern": "docker_status",
+      "filtercolumn": "name",
+      "privileges": ["admin"]
+    }
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-admin",
+    "source": {"area": "menus", "item": "Admin", "en": "Admin", "fr": "Admin"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-configuration",
+    "source": {"area": "menus", "item": "Configuration", "en": "Configuration", "fr": "Configuration"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-modules",
+    "source": {"area": "menus", "item": "Modules", "en": "Modules", "fr": "Modules"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-docker",
+    "source": {"area": "menus", "item": "Docker", "en": "Docker", "fr": "Docker"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-logs",
+    "source": {"area": "menus", "item": "Logs", "en": "Logs", "fr": "Journaux"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-lambdas",
+    "source": {"area": "menus", "item": "Lambdas", "en": "Lambdas", "fr": "Lambdas"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-reports",
+    "source": {"area": "menus", "item": "Reports", "en": "Reports", "fr": "Rapports"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-tasks",
+    "source": {"area": "menus", "item": "Tasks", "en": "Tasks", "fr": "Tâches"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-periodic",
+    "source": {"area": "menus", "item": "Periodic", "en": "Periodic", "fr": "Périodique"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-users",
+    "source": {"area": "menus", "item": "Users", "en": "Users", "fr": "Utilisateurs"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-privileges",
+    "source": {"area": "menus", "item": "Privileges", "en": "Privileges", "fr": "Privilèges"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-overview",
+    "source": {"area": "menus", "item": "Overview", "en": "Overview", "fr": "Vue d'ensemble"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-activity",
+    "source": {"area": "menus", "item": "Activity", "en": "Activity", "fr": "Activité"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-calls",
+    "source": {"area": "menus", "item": "Calls", "en": "Calls", "fr": "Appels"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-translations",
+    "source": {"area": "menus", "item": "Translations", "en": "Translations", "fr": "Traductions"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-datasource",
+    "source": {"area": "menus", "item": "Datasource", "en": "Datasource", "fr": "Sources de données"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-landing",
+    "source": {"area": "menus", "item": "LandingPage", "en": "LandingPage", "fr": "Page d'accueil"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-indices",
+    "source": {"area": "menus", "item": "Indices", "en": "Indices", "fr": "Index"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-dashboard",
+    "source": {"area": "menus", "item": "Dashboard", "en": "Dashboard", "fr": "Tableau de bord"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-apps",
+    "source": {"area": "menus", "item": "Apps", "en": "Apps", "fr": "Applications"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-machine",
+    "source": {"area": "menus", "item": "Machine", "en": "Machine", "fr": "Machine"}
   }
 ]

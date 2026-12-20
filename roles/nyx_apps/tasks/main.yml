@@ -310,6 +310,96 @@
     and ((nyx_seed_docs.stdout | from_json).status | default(201)) not in [200, 201]
     and (((nyx_seed_docs.stdout | from_json).error | default({})).type | default('')) != 'version_conflict_engine_exception'
 
+- name: Align the Logs and Lambdas apps with their dedicated menus
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - POST
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/nyx_app/_update/{{ item.id }}"
+    stdin: "{{ {'doc': item.doc} | to_json }}"
+  loop:
+    - id: app-logs
+      doc:
+        category: Admin
+        subcategory: Logs
+        icon: file-medical-alt
+        order: 1000
+        config:
+          url: "./logs/?token=TOKEN&api=API&path=/logs&lang=LANG"
+    - id: app-lambda
+      doc:
+        category: Admin
+        subcategory: Lambdas
+        icon: code
+        order: 1002
+  register: nyx_seed_app_updates
+  changed_when: >-
+    nyx_seed_app_updates.stdout is defined
+    and ((nyx_seed_app_updates.stdout | from_json).result | default('')) == 'updated'
+  failed_when: >-
+    nyx_seed_app_updates.stdout is defined
+    and ((nyx_seed_app_updates.stdout | from_json).result | default('')) not in ['noop', 'updated']
+
+- name: Wait for Kibana before importing the example dashboard
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - "{{ nyx_kibana_url }}/api/status"
+  register: nyx_kibana_status
+  until: >-
+    nyx_kibana_status.stdout is defined
+    and '"level":"available"' in nyx_kibana_status.stdout
+  retries: 30
+  delay: 5
+  changed_when: false
+  when: nyx_modules.kibana | default(false)
+
+- name: Import the example Docker stats Kibana dashboard
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - POST
+      - -H
+      - "kbn-xsrf: true"
+      - -F
+      - "file=@-;filename=nyx-docker-stats.ndjson;type=application/ndjson"
+      - "{{ nyx_kibana_url }}/api/saved_objects/_import?overwrite=true"
+    stdin: "{{ lookup('ansible.builtin.file', role_path ~ '/files/kibana/nyx-docker-stats.ndjson') }}"
+  register: nyx_kibana_dashboard_import
+  changed_when: >-
+    nyx_kibana_dashboard_import.stdout is defined
+    and (nyx_kibana_dashboard_import.stdout | from_json).success | default(false)
+  failed_when: >-
+    nyx_kibana_dashboard_import.stdout is defined
+    and not ((nyx_kibana_dashboard_import.stdout | from_json).success | default(false))
+  when: nyx_modules.kibana | default(false)
+
 - name: Point the Kibana external app to the standard /kibana/ route
   ansible.builtin.command:
     argv:

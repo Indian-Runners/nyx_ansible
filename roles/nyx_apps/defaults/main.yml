@@ -2,6 +2,7 @@
 # Addresses as seen from inside the compose network
 nyx_es_url: http://elasticsearch:9200
 nyx_api_url: http://nyx_restapi:8000
+nyx_kibana_url: http://kibana:5601
 nyx_compose_file: "{{ nyx_compose_dir }}/docker-compose.yml"
 nyx_docker_network: "{{ nyx_stack_project }}_default"
 nyx_curl_image: "{{ nyx_images.ilm_bootstrap }}"   # curlimages/curl — has the shell, no binary on the host needed
