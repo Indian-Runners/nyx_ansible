@@ -30,3 +30,12 @@
     - "{{ nyx_base_dir }}/grafana"
     - "{{ nyx_base_dir }}/grafananyx"
     - "{{ nyx_base_dir }}/grafananyx-plugins"
+
+# Node-RED runs as uid 1000 and must be able to write flows and credentials.
+- name: Hand the Node-RED directory to uid 1000
+  ansible.builtin.file:
+    path: "{{ nyx_base_dir }}/nodered"
+    state: directory
+    owner: "1000"
+    group: "1000"
+    mode: "0755"

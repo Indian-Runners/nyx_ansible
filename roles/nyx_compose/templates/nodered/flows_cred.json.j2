@@ -1,0 +1,6 @@
+{
+  "nyx-stomp": {
+    "user": {{ nyx_env.amqc_login | to_json }},
+    "password": {{ nyx_sec.amqc_password | to_json }}
+  }
+}

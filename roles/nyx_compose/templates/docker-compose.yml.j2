@@ -20,6 +20,9 @@ services:
       ES_JAVA_OPTS: "-Xms{{ n.heap }} -Xmx{{ n.heap }}"
       cluster.name: "{{ nyx_es_cluster_name }}"
       cluster.routing.allocation.enable: "all"
+      cluster.routing.allocation.disk.watermark.low: "95%"
+      cluster.routing.allocation.disk.watermark.high: "97%"
+      cluster.routing.allocation.disk.watermark.flood_stage: "98%"
 {% if nyx_es_nodes | length == 1 %}
       discovery.type: "single-node"
 {% else %}

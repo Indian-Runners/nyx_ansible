@@ -32,7 +32,9 @@ nyx_static_files:
   - { src: prometheus-rules.yml, dest: "{{ nyx_base_dir }}/prometheus-rules.yml", mode: "0644" }
   - { src: matrix-bridge/bridge.py, dest: "{{ nyx_base_dir }}/matrix-bridge/bridge.py", mode: "0644", module: matrix_bridge }
   - { src: nodered/package.json, dest: "{{ nyx_base_dir }}/nodered/package.json", mode: "0644", once: true }
-  - { src: nodered/settings.js, dest: "{{ nyx_base_dir }}/nodered/settings.js", mode: "0644", once: true }
+  - { src: nodered/settings.js, dest: "{{ nyx_base_dir }}/nodered/settings.js", mode: "0644" }
+  - { src: reports/nyx_example.jrxml, dest: "{{ nyx_base_dir }}/jasper/jasperdef/examples/nyx_example.jrxml", mode: "0644", once: true }
+  - { src: reports/nyx_example.ipynb, dest: "{{ nyx_base_dir }}/notebooks/reports/notebooks/nyx_example.ipynb", mode: "0644", once: true }
   - { src: grafana-dashboards/nyx-platform.json, dest: "{{ nyx_base_dir }}/grafana-shared/dashboards/nyx-platform.json", mode: "0644" }
   - { src: slm/daily-snapshots.json, dest: "{{ nyx_base_dir }}/slm/daily-snapshots.json", mode: "0644" }
   - { src: scripts/check_slm.sh, dest: "{{ nyx_base_dir }}/scripts/check_slm.sh", mode: "0755" }

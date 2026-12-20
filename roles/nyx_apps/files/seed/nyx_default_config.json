@@ -8,6 +8,14 @@
     }
   },
   {
+    "index": "nyx_privilege",
+    "id": "report",
+    "source": {
+      "name": "Reporting",
+      "value": "report"
+    }
+  },
+  {
     "index": "nyx_app",
     "id": "admin-config-apps",
     "source": {
@@ -136,6 +144,145 @@
       "queryFilterChecked": false,
       "title": "Kibana",
       "type": "external"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-nodered",
+    "source": {
+      "category": "apps",
+      "config": {
+        "headercolumns": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": [],
+        "queryfilters": [],
+        "url": "./nodered/"
+      },
+      "icon": "cogs",
+      "order": 52,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "title": "Node Red",
+      "type": "external"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "reports-list",
+    "source": {
+      "category": "Reports",
+      "config": {
+        "controller": "ReportList",
+        "headercolumns": [],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
+      },
+      "icon": "file-word",
+      "order": 5000,
+      "privileges": ["report"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "subcategory": "Reports",
+      "title": "Reports",
+      "type": "internal"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "reports-tasks",
+    "source": {
+      "category": "Reports",
+      "config": {
+        "controller": "ReportTask",
+        "headercolumns": [],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
+      },
+      "icon": "file-pdf",
+      "order": 30001,
+      "privileges": ["report"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "subcategory": "Reports",
+      "title": "Tasks",
+      "type": "internal"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "reports-periodic",
+    "source": {
+      "category": "Reports",
+      "config": {
+        "controller": "ReportPeriodic",
+        "headercolumns": [],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
+      },
+      "icon": "bolt",
+      "order": 40000,
+      "privileges": ["report"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "subcategory": "Reports",
+      "title": "Periodic",
+      "type": "internal"
+    }
+  },
+  {
+    "index": "nyx_datasource",
+    "id": "example",
+    "source": {
+      "description": "Example datasource",
+      "type": "elasticsearch",
+      "query": "SELECT 1 AS value"
+    }
+  },
+  {
+    "index": "nyx_reportdef",
+    "id": "example-jasper",
+    "source": {
+      "description": "Example Jasper PDF report",
+      "exec": "./reports/pythondef/myreport.py",
+      "icon": "file-pdf",
+      "jasper": "./jasperdef/examples/nyx_example.jrxml",
+      "datasource": "example",
+      "output": ["pdf"],
+      "parameters": [
+        {
+          "name": "REPORT_TITLE",
+          "title": "Title",
+          "type": "text",
+          "value": "NYX Example Jasper Report"
+        }
+      ],
+      "privileges": ["report"],
+      "reportType": "jasper",
+      "title": "Example Jasper Report"
+    }
+  },
+  {
+    "index": "nyx_reportdef",
+    "id": "example-notebook",
+    "source": {
+      "description": "Example Python notebook report (Excel)",
+      "exec": "./reports/pythondef/myreport.py",
+      "icon": "file-excel",
+      "jasper": "",
+      "notebook": "nyx_example",
+      "output": ["xlsx"],
+      "parameters": [],
+      "privileges": ["report"],
+      "reportType": "notebook",
+      "title": "Example Notebook Report"
     }
   }
 ]

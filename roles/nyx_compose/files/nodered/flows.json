@@ -1,0 +1,234 @@
+[
+  {
+    "id": "nyx-lifesigns",
+    "type": "tab",
+    "label": "NYX Lifesigns",
+    "disabled": false,
+    "info": "Collects NYX_MODULE_INFO life signs into Elasticsearch and publishes the Node-RED life sign."
+  },
+  {
+    "id": "nyx-reports",
+    "type": "tab",
+    "label": "NYX Reports",
+    "disabled": false,
+    "info": "Report workflow: forwards STEP1 jobs to the report runner on STEP2 and stores STEP3 results in nyx_reporttask-*."
+  },
+  {
+    "id": "nyx-stomp",
+    "type": "stomp-server",
+    "name": "AMQC",
+    "server": "amqc",
+    "port": "61613",
+    "protocolversion": "1.0",
+    "vhost": "",
+    "reconnectretries": "300",
+    "reconnectdelay": "5"
+  },
+  {
+    "id": "ls-module-info-in",
+    "type": "stomp in",
+    "z": "nyx-lifesigns",
+    "name": "NYX_MODULE_INFO",
+    "server": "nyx-stomp",
+    "ack": "auto",
+    "topic": "/topic/NYX_MODULE_INFO",
+    "x": 160,
+    "y": 80,
+    "wires": [
+      [
+        "ls-index-module-info"
+      ]
+    ]
+  },
+  {
+    "id": "ls-index-module-info",
+    "type": "function",
+    "z": "nyx-lifesigns",
+    "name": "Prepare module info bulk",
+    "func": "var payload = msg.payload;\nif (typeof payload === 'string') {\n    try { payload = JSON.parse(payload); } catch (e) { node.warn('Invalid module info JSON'); return null; }\n}\nif (!payload) { return null; }\nvar items = Array.isArray(payload) ? payload : [payload];\nvar d = new Date();\nvar dd = d.toISOString();\nglobal.set('amq', Date.now());\nvar idx = 'nyx_module_info-' + d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0');\nvar bulk = '';\nfor (var i = 0; i < items.length; i++) {\n    items[i]['@timestamp'] = dd;\n    bulk += JSON.stringify({index: {_index: idx}}) + '\\n' + JSON.stringify(items[i]) + '\\n';\n}\nmsg.payload = bulk;\nmsg.headers = {'Content-Type': 'application/x-ndjson'};\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "x": 400,
+    "y": 80,
+    "wires": [
+      [
+        "ls-es-bulk"
+      ]
+    ]
+  },
+  {
+    "id": "ls-es-bulk",
+    "type": "http request",
+    "z": "nyx-lifesigns",
+    "name": "Elasticsearch bulk",
+    "method": "POST",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "http://elasticsearch:9200/_bulk",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 640,
+    "y": 80,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "ls-inject",
+    "type": "inject",
+    "z": "nyx-lifesigns",
+    "name": "Every 5s",
+    "props": [
+      {
+        "p": "payload"
+      },
+      {
+        "p": "topic",
+        "vt": "str"
+      }
+    ],
+    "repeat": "5",
+    "crontab": "",
+    "once": false,
+    "onceDelay": 0.1,
+    "topic": "",
+    "payload": "",
+    "payloadType": "date",
+    "x": 150,
+    "y": 200,
+    "wires": [
+      [
+        "ls-lifesign"
+      ]
+    ]
+  },
+  {
+    "id": "ls-lifesign",
+    "type": "function",
+    "z": "nyx-lifesigns",
+    "name": "NodeRed lifesign",
+    "func": "var amq = global.get('amq') || Date.now();\nmsg.payload = {\n    amq: Date.now() - amq,\n    error: 'OK',\n    type: 'lifesign',\n    eventtype: 'lifesign',\n    icon: 'share',\n    module: 'NodeRed',\n    version: '5.0.10',\n    alive: 1\n};\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "x": 390,
+    "y": 200,
+    "wires": [
+      [
+        "ls-lifesign-out"
+      ]
+    ]
+  },
+  {
+    "id": "ls-lifesign-out",
+    "type": "stomp out",
+    "z": "nyx-lifesigns",
+    "name": "NYX_MODULE_INFO",
+    "server": "nyx-stomp",
+    "topic": "/topic/NYX_MODULE_INFO",
+    "x": 650,
+    "y": 200,
+    "wires": []
+  },
+  {
+    "id": "rp-step1-in",
+    "type": "stomp in",
+    "z": "nyx-reports",
+    "name": "Report STEP1",
+    "server": "nyx-stomp",
+    "ack": "auto",
+    "topic": "/queue/NYX_REPORT_STEP1",
+    "x": 150,
+    "y": 80,
+    "wires": [
+      [
+        "rp-prepare"
+      ]
+    ]
+  },
+  {
+    "id": "rp-prepare",
+    "type": "function",
+    "z": "nyx-reports",
+    "name": "Prepare report job",
+    "func": "var job = msg.payload;\nif (typeof job === 'string') {\n    try { job = JSON.parse(job); } catch (e) { node.warn('Invalid report job JSON'); return null; }\n}\nif (!job || !job.report) { node.warn('Report job has no report definition'); return null; }\nif (!job.treatment) {\n    job.treatment = {status: 'Waiting', creation: new Date().toISOString()};\n}\nif (typeof job.report !== 'string') {\n    job.report = JSON.stringify(job.report);\n}\nif (!job['@timestamp']) {\n    job['@timestamp'] = new Date().toISOString();\n}\nmsg.payload = job;\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "x": 400,
+    "y": 80,
+    "wires": [
+      [
+        "rp-step2-out"
+      ]
+    ]
+  },
+  {
+    "id": "rp-step2-out",
+    "type": "stomp out",
+    "z": "nyx-reports",
+    "name": "Report STEP2",
+    "server": "nyx-stomp",
+    "topic": "/queue/NYX_REPORT_STEP2",
+    "x": 650,
+    "y": 80,
+    "wires": []
+  },
+  {
+    "id": "rp-step3-in",
+    "type": "stomp in",
+    "z": "nyx-reports",
+    "name": "Report STEP3",
+    "server": "nyx-stomp",
+    "ack": "auto",
+    "topic": "/queue/NYX_REPORT_STEP3",
+    "x": 150,
+    "y": 220,
+    "wires": [
+      [
+        "rp-task"
+      ]
+    ]
+  },
+  {
+    "id": "rp-task",
+    "type": "function",
+    "z": "nyx-reports",
+    "name": "Prepare report task bulk",
+    "func": "var job = msg.payload;\nif (typeof job === 'string') {\n    try { job = JSON.parse(job); } catch (e) { node.warn('Invalid report result JSON'); return null; }\n}\nif (!job) { return null; }\nif (typeof job.report === 'string') {\n    try { job.report = JSON.parse(job.report); } catch (e) { /* keep the raw value */ }\n}\nvar d = new Date();\nvar idx = 'nyx_reporttask-' + d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0');\nvar id = String(job.id || ('report_' + Date.now()));\nif (!job['@timestamp']) { job['@timestamp'] = d.toISOString(); }\nvar action = JSON.stringify({index: {_index: idx, _id: id}});\nmsg.payload = action + '\\n' + JSON.stringify(job) + '\\n';\nmsg.headers = {'Content-Type': 'application/x-ndjson'};\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "x": 410,
+    "y": 220,
+    "wires": [
+      [
+        "rp-task-es"
+      ]
+    ]
+  },
+  {
+    "id": "rp-task-es",
+    "type": "http request",
+    "z": "nyx-reports",
+    "name": "Elasticsearch bulk",
+    "method": "POST",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "http://elasticsearch:9200/_bulk",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 660,
+    "y": 220,
+    "wires": [
+      []
+    ]
+  }
+]

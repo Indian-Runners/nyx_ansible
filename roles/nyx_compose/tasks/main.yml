@@ -6,6 +6,29 @@
     mode: "0755"
   when: nyx_modules.matrix_bridge | default(false)
 
+- name: Deploy the Node-RED flows when the module is enabled
+  ansible.builtin.copy:
+    src: nodered/flows.json
+    dest: "{{ nyx_base_dir }}/nodered/flows.json"
+    owner: "1000"
+    group: "1000"
+    mode: "0644"
+  register: nyx_nodered_flows
+  when: nyx_modules.nodered | default(false)
+  notify: Reconcile the stack
+
+- name: Render the Node-RED broker credentials
+  ansible.builtin.template:
+    src: nodered/flows_cred.json.j2
+    dest: "{{ nyx_base_dir }}/nodered/flows_cred.json"
+    owner: "1000"
+    group: "1000"
+    mode: "0600"
+  register: nyx_nodered_creds
+  no_log: true
+  when: nyx_modules.nodered | default(false)
+  notify: Reconcile the stack
+
 - name: Copy the static configuration files
   ansible.builtin.copy:
     src: "{{ item.src }}"
@@ -79,3 +102,42 @@
 
 - name: Apply the file changes before anything downstream needs the stack
   ansible.builtin.meta: flush_handlers
+
+- name: Check whether the Node-RED STOMP node is installed
+  ansible.builtin.command:
+    argv: [docker, exec, nodered, test, -d, /data/node_modules/node-red-node-stomp]
+  register: nyx_nodered_has_stomp
+  changed_when: false
+  failed_when: false
+  when: nyx_modules.nodered | default(false)
+
+- name: Install the Node-RED STOMP node when missing
+  ansible.builtin.command:
+    argv:
+      - docker
+      - exec
+      - -w
+      - /data
+      - nodered
+      - npm
+      - install
+      - --no-audit
+      - --no-fund
+      - --no-save
+      - node-red-node-stomp@1.0.7
+  register: nyx_nodered_npm_install
+  changed_when: nyx_nodered_npm_install.rc == 0
+  when:
+    - nyx_modules.nodered | default(false)
+    - nyx_nodered_has_stomp.rc != 0
+
+- name: Restart Node-RED when its configuration changed
+  ansible.builtin.command:
+    argv: [docker, restart, nodered]
+  when:
+    - nyx_modules.nodered | default(false)
+    - >-
+      (nyx_nodered_npm_install is changed)
+      or (nyx_nodered_flows is changed)
+      or (nyx_nodered_creds is changed)
+  changed_when: true
