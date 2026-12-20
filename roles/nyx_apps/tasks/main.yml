@@ -88,6 +88,81 @@
   changed_when: false
   when: nyx_api_probe.stdout | trim != '200'
 
+# ── Base index templates: keyword fields needed by the UI aggregations ───────
+- name: Load the base Elasticsearch index templates
+  ansible.builtin.set_fact:
+    nyx_index_templates: "{{ lookup('ansible.builtin.file', role_path ~ '/files/seed/nyx_index_templates.json') | from_json }}"
+
+- name: Install the base Elasticsearch index templates
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/_index_template/{{ item.name }}"
+    stdin: "{{ item.body | to_json }}"
+  loop: "{{ nyx_index_templates }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: nyx_index_template_result
+  changed_when: false
+  failed_when: >-
+    nyx_index_template_result.stdout is defined
+    and not ((nyx_index_template_result.stdout | from_json).acknowledged | default(false))
+
+- name: Read the existing Elasticsearch mappings
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - "{{ nyx_es_url }}/_mapping"
+  register: nyx_es_mappings_raw
+  changed_when: false
+
+- name: Find base indices with obsolete dynamic mappings
+  ansible.builtin.set_fact:
+    nyx_bad_base_indices: "{{ nyx_bad_base_indices | default([]) + [item.key] }}"
+  loop: "{{ (nyx_es_mappings_raw.stdout | from_json) | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+  when: >-
+    (item.key.startswith('nyx_module_info-')
+     and item.value.mappings.get('properties', {}).get('module', {}).get('type', '') != 'keyword')
+    or (item.key.startswith('nyx_apicalls-')
+        and item.value.mappings.get('properties', {}).get('method', {}).get('type', '') != 'keyword')
+
+- name: Recreate base indices whose mapping predates the index templates
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - DELETE
+      - "{{ nyx_es_url }}/{{ item }}"
+  loop: "{{ nyx_bad_base_indices | default([]) }}"
+  changed_when: true
+
 # ── 2. Index lifecycle: the idempotent bootstrap one-shot ────────────────────
 - name: Apply the ILM policies (nyx_apicalls-*, nyx_authfail-*)
   ansible.builtin.command:

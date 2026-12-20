@@ -1,0 +1,100 @@
+[
+  {
+    "name": "nyx_module_info",
+    "body": {
+      "index_patterns": ["nyx_module_info*"],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "@timestamp": {"type": "date"},
+            "alive": {"type": "long"},
+            "amqclientversion": {
+              "type": "text",
+              "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+            },
+            "clients": {
+              "properties": {
+                "clients": {"type": "long"},
+                "port": {"type": "long"},
+                "name": {
+                  "type": "text",
+                  "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+                }
+              }
+            },
+            "color": {"type": "keyword"},
+            "connections": {"type": "long"},
+            "error": {"type": "keyword"},
+            "errors": {"type": "long"},
+            "eventtype": {"type": "keyword"},
+            "heartbeaterrors": {"type": "long"},
+            "icon": {
+              "type": "text",
+              "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+            },
+            "internalerrors": {"type": "long"},
+            "lambdas": {
+              "properties": {
+                "file": {
+                  "type": "text",
+                  "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+                },
+                "function": {
+                  "type": "text",
+                  "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+                }
+              }
+            },
+            "messages": {"type": "long"},
+            "module": {"type": "keyword"},
+            "platform": {
+              "type": "text",
+              "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+            },
+            "queue": {
+              "type": "text",
+              "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+            },
+            "starttime": {
+              "type": "text",
+              "fields": {"keyword": {"type": "keyword", "ignore_above": 256}}
+            },
+            "starttimets": {"type": "date"},
+            "type": {"type": "keyword"},
+            "version": {"type": "keyword"}
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_apicalls",
+    "body": {
+      "index_patterns": ["nyx_apicalls*"],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "@timestamp": {"type": "date"},
+            "agent": {
+              "properties": {
+                "browser": {"type": "keyword"},
+                "language": {"type": "keyword"},
+                "platform": {"type": "keyword"},
+                "string": {"type": "keyword"},
+                "version": {"type": "keyword"}
+              }
+            },
+            "error": {"type": "keyword"},
+            "method": {"type": "keyword"},
+            "timespan": {"type": "long"},
+            "token": {"type": "keyword"},
+            "url": {"type": "keyword"},
+            "user": {"type": "keyword"}
+          }
+        }
+      }
+    }
+  }
+]
