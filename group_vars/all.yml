@@ -106,18 +106,18 @@ nyx_images:
   redis: redis:7.4.2
   redis_commander: rediscommander/redis-commander@sha256:19cd0c49f418779fa2822a0496c5e6516d0c792effc39ed20089e6268477e40a
   postgres: postgres:18.7
-  nyx_restapi: snuids/nyx_rest:v3.23.2
-  nyx_rest_helper: snuids/nyx_rest_helper:v3.23.2
+  nyx_restapi: snuids/nyx_rest:v3.23.5
+  nyx_rest_helper: snuids/nyx_rest_helper:v3.23.5
   nyx_ui_v3: snuids/nyx_ui:v3.6.61
-  nyx_lambda_1: snuids/nyx_lambda:v1.6.5
+  nyx_lambda_1: snuids/nyx_lambda:v1.6.6
   nyx_converter: gotenberg/gotenberg:9.9.2-libreoffice
-  nyx_reportrunner_1: snuids/nyx-reportrunner:v1.9.35
-  nyx_scheduler: snuids/nyx_reportscheduler:v1.0.12
+  nyx_reportrunner_1: snuids/nyx-reportrunner:v1.9.36
+  nyx_scheduler: snuids/nyx_reportscheduler:v1.0.13
   nyx_ws_server: snuids/nyx_ws_server:v1.2.5
   camelworker1: snuids/camel4:v1.6
   camelworker2: snuids/camel4:v1.11
   nginx: openresty/openresty:alpine
-  monitor_docker: snuids/nyxmonitordocker:v1.1.1
+  monitor_docker: snuids/nyxmonitordocker:v1.1.2
   prometheus: prom/prometheus:v3.8.1
   cadvisor: gcr.io/cadvisor/cadvisor:v0.55.1
   node_exporter: prom/node-exporter:v1.10.2
