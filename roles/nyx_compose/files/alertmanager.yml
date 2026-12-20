@@ -1,7 +1,7 @@
 # Alertmanager de la plateforme NYX.
 #
 # Reçoit les règles de prometheus-rules.yml. Le récepteur par défaut ne fait rien :
-# les notifications externes (Matrix, email, etc.) se branchent ici si nécessaire.
+# les notifications externes (email, etc.) se branchent ici si nécessaire.
 #
 # Politique : une alerte critique part seule et vite, une alerte de confort est regroupée.
 # Les règles d'inhibition évitent la cascade — un nœud qui quitte le cluster produit à lui seul

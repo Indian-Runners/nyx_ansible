@@ -8,6 +8,14 @@
     mode: "0755"
   loop: "{{ nyx_layout_dirs + nyx_layout_es_dirs }}"
 
+# The base install ships a single Camel worker named camelworker1. Remove the
+# retired camelworker2 directory left behind by earlier deployments so Kaoto
+# only lists the active worker.
+- name: Remove the retired camelworker2 directory
+  ansible.builtin.file:
+    path: "{{ nyx_base_dir }}/camels/camelworker2"
+    state: absent
+
 # Elasticsearch 9 runs as uid 1000 and must own its data and config trees.
 - name: Hand the Elasticsearch directories to uid 1000
   ansible.builtin.file:

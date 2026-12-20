@@ -37,4 +37,4 @@ jobs:
       - name: Render with every module disabled
         run: |
           ansible-playbook tests/render-compose.yml \
-            -e '{"nyx_modules": {"kibana": false, "kibananyx": false, "grafana": false, "grafananyx": false, "nodered": false, "kaoto": false, "cerebro": false, "jupylab": false, "logs": false, "controls": false, "prometheus": false, "monitor_docker": false, "jasper": false, "converter": false, "matrix_bridge": false, "ssh_attacks": false, "redis_commander": false}}'
+            -e '{"nyx_modules": {"kibana": false, "kibananyx": false, "grafana": false, "grafananyx": false, "nodered": false, "kaoto": false, "cerebro": false, "jupylab": false, "logs": false, "controls": false, "prometheus": false, "monitor_docker": false, "jasper": false, "converter": false, "ssh_attacks": false, "redis_commander": false}}'

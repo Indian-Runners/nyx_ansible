@@ -22,7 +22,6 @@ nyx_modules:
   monitor_docker: true
   jasper: true
   converter: true
-  matrix_bridge: true
   ssh_attacks: true
   redis_commander: true
 nyx_env:

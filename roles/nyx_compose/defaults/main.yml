@@ -17,7 +17,13 @@ nyx_env_files:
   - { src: config/nyx/scheduler.env.j2, dest: nyx/scheduler.env }
   - { src: config/nyx/ws_server.env.j2, dest: nyx/ws_server.env }
   - { src: config/nyx/jaspercreator.env.j2, dest: nyx/jaspercreator.env }
-  - { src: config/nyx/matrix.env.j2, dest: nyx/matrix.env, module: matrix_bridge }
+
+# Shared with the pre-start Elasticsearch/index-template tasks (kept here so
+# playbooks/deploy.yml works without loading the nyx_apps role defaults).
+nyx_compose_file: "{{ nyx_compose_dir }}/docker-compose.yml"
+nyx_docker_network: "{{ nyx_stack_project }}_default"
+nyx_curl_image: "{{ nyx_images.ilm_bootstrap }}"
+nyx_es_url: http://elasticsearch:9200
 
 # Static files copied into the instance tree. `once: true` means the file is
 # only written when absent, so a live edit (Kaoto routes, Node-RED flows)
@@ -26,17 +32,14 @@ nyx_static_files:
   - { src: nginx/snippets/kaoto_guard.conf, dest: "{{ nyx_base_dir }}/nginx/snippets/kaoto_guard.conf", mode: "0644" }
   - { src: ilm/bootstrap.sh, dest: "{{ nyx_base_dir }}/ilm/bootstrap.sh", mode: "0755" }
   - { src: camels/camelworker1/camel-context.xml, dest: "{{ nyx_base_dir }}/camels/camelworker1/camel-context.xml", mode: "0644" }
-  - { src: camels/camelworker2/camel-context.xml, dest: "{{ nyx_base_dir }}/camels/camelworker2/camel-context.xml", mode: "0644" }
-  - { src: camels/camelworker2/routes/camelworker2.camel.yaml, dest: "{{ nyx_base_dir }}/camels/camelworker2/routes/camelworker2.camel.yaml", mode: "0644", once: true }
+  - { src: camels/camelworker1/routes/camelworker1.camel.yaml, dest: "{{ nyx_base_dir }}/camels/camelworker1/routes/camelworker1.camel.yaml", mode: "0644", once: true }
   - { src: alertmanager.yml, dest: "{{ nyx_base_dir }}/alertmanager.yml", mode: "0644" }
   - { src: prometheus-rules.yml, dest: "{{ nyx_base_dir }}/prometheus-rules.yml", mode: "0644" }
-  - { src: matrix-bridge/bridge.py, dest: "{{ nyx_base_dir }}/matrix-bridge/bridge.py", mode: "0644", module: matrix_bridge }
   - { src: nodered/package.json, dest: "{{ nyx_base_dir }}/nodered/package.json", mode: "0644", once: true }
   - { src: nodered/settings.js, dest: "{{ nyx_base_dir }}/nodered/settings.js", mode: "0644" }
   - { src: reports/nyx_example.jrxml, dest: "{{ nyx_base_dir }}/jasper/jasperdef/examples/nyx_example.jrxml", mode: "0644" }
   - { src: reports/nyx_example.ipynb, dest: "{{ nyx_base_dir }}/notebooks/reports/notebooks/nyx_example.ipynb", mode: "0644" }
   - { src: grafana-dashboards/nyx-platform.json, dest: "{{ nyx_base_dir }}/grafana-shared/dashboards/nyx-platform.json", mode: "0644" }
-  - { src: grafana-dashboards/nyx-machine.json, dest: "{{ nyx_base_dir }}/grafana-shared/dashboards/nyx-machine.json", mode: "0644", module: grafana }
   - { src: grafana-dashboards/node-exporter-full.json, dest: "{{ nyx_base_dir }}/grafana-shared/dashboards/node-exporter-full.json", mode: "0644", module: grafana }
   - { src: slm/daily-snapshots.json, dest: "{{ nyx_base_dir }}/slm/daily-snapshots.json", mode: "0644" }
   - { src: scripts/check_slm.sh, dest: "{{ nyx_base_dir }}/scripts/check_slm.sh", mode: "0755" }

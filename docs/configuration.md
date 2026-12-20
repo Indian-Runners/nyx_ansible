@@ -113,7 +113,6 @@ all:
             monitor_docker: true
             jasper: true
             converter: true
-            matrix_bridge: false
             ssh_attacks: false
             redis_commander: false
 
@@ -173,7 +172,7 @@ Choose TLS deliberately:
 `nyx_modules` selects optional services. The NYX core (Elasticsearch, Redis,
 ActiveMQ, PostgreSQL, nginx, `nyx_restapi`, `nyx_rest_helper`, `nyx_ui_v3`,
 `nyx_lambda_1`, `nyx_ws_server`, `nyx_reportrunner_1`, `nyx_scheduler`,
-camel workers, `ilm_bootstrap`) is mandatory and has no switch.
+`camelworker1`, `ilm_bootstrap`) is mandatory and has no switch.
 
 Recommended pairings:
 
@@ -184,8 +183,6 @@ Recommended pairings:
 
 Optional modules that need additional data/secrets:
 
-- `matrix_bridge` needs `nyx_env.matrix_homeserver` / `matrix_room` and
-  `vault_matrix_token`;
 - `ssh_attacks` needs the GeoIP databases under the module directory;
 - `jupylab` pulls `snuids/jupyterlab:v1.1.0`;
 - `redis_commander`, `cerebro`, `kaoto`, `controls` and `nodered` have no
@@ -233,9 +230,14 @@ encrypted vault. It is used when the admin account has no password yet; it
 does not reset a password that already exists in Elasticsearch.
 
 `nyx_apps` seeds the default menu/app configuration, translations, examples
-(Logs, Docker, Activity, Calls, Lambdas, JupyterLab, Machine, Monitoring,
-Postgres demo, Map Demo, example reports) and the Docker stats Kibana
-dashboard. Optional seeding knobs:
+(Logs, Docker, Activity, Calls, Lambdas, the dedicated Camel menu with its
+Camel routes screen, the dedicated Demo menu with Map Demo, LandingPage,
+Postgres and Calls, Kaoto, JupyterLab, Monitoring, example reports) and the
+Docker stats Kibana dashboard. The Camel
+routes screen (`controller: CamelRoutes`) reads `nyx_route_info-*`, which the
+Node-RED `ROUTE_STATUS` flow feeds from the single base Camel worker; its Kaoto
+links target `camels/camelworker1/routes/camelworker1.camel.yaml`. Optional
+seeding knobs:
 
 - `nyx_config_bundle`: controller path to a `nyx-config-bundle` JSON exported
   from an existing instance; it is imported through the validated API.
@@ -259,11 +261,11 @@ dashboard. Optional seeding knobs:
 - `nyx_docker_users`, `nyx_adminssh_user`.
 - `nyx_env.*` — non-secret environment: welcome message/icon, SMTP host and
   addresses, OAuth client IDs/redirects (empty disables a provider), privacy
-  notice fields, JupyterLab base URL, Matrix homeserver/room, `cookiesecure`,
-  timeouts and Grafana limits.
+  notice fields, JupyterLab base URL, `cookiesecure`, timeouts and Grafana
+  limits.
 
 Keep passwords/tokens out of `nyx_env`: SMTP passwords, Grafana API key,
-Matrix token, S3 keys and OAuth client secrets belong in the vault.
+S3 keys and OAuth client secrets belong in the vault.
 
 ## 4. Secrets: vault or generated on host
 
@@ -282,14 +284,14 @@ store alone locks services out.
 
 ### Option A — no operator secrets (simplest)
 
-If you do not need SMTP alerts, Grafana API export, Matrix, S3 snapshots or
-OAuth, you can skip the vault entirely. The generated secrets are created on
+If you do not need SMTP alerts, Grafana API export, S3 snapshots or OAuth,
+you can skip the vault entirely. The generated secrets are created on
 the host and the playbook runs without `--ask-vault-pass`.
 
 ### Option B — encrypted vault
 
 Use the vault when you have real values to supply (SMTP password, Grafana API
-key, Matrix token, S3 keys, OAuth client secret, or an admin password):
+key, S3 keys, OAuth client secret, or an admin password):
 
 ```bash
 cp group_vars/vault.yml.example group_vars/vault.yml

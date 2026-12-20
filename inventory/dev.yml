@@ -28,7 +28,6 @@ all:
       monitor_docker: false
       jasper: false
       converter: false
-      matrix_bridge: false
       ssh_attacks: false
       redis_commander: false
     nyx_es_nodes:

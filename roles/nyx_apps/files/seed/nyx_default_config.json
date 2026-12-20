@@ -16,6 +16,22 @@
     }
   },
   {
+    "index": "nyx_privilege",
+    "id": "camel",
+    "source": {
+      "name": "Camel",
+      "value": "camel"
+    }
+  },
+  {
+    "index": "nyx_privilege",
+    "id": "kaoto",
+    "source": {
+      "name": "Kaoto",
+      "value": "kaoto"
+    }
+  },
+  {
     "index": "nyx_app",
     "id": "admin-config-apps",
     "source": {
@@ -165,6 +181,28 @@
       "queryBarChecked": false,
       "queryFilterChecked": false,
       "title": "Node Red",
+      "type": "external"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-kaoto",
+    "source": {
+      "category": "apps",
+      "config": {
+        "headercolumns": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": [],
+        "queryfilters": [],
+        "url": "./kaoto/"
+      },
+      "icon": "code",
+      "order": 53,
+      "privileges": ["admin", "kaoto"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "title": "Kaoto",
       "type": "external"
     }
   },
@@ -370,8 +408,8 @@
     "index": "nyx_app",
     "id": "activity-calls",
     "source": {
-      "category": "Admin",
-      "subcategory": "Modules",
+      "category": "Demo",
+      "subcategory": "Calls",
       "type": "generic-table",
       "title": "Calls",
       "icon": "list",
@@ -440,35 +478,37 @@
   },
   {
     "index": "nyx_app",
-    "id": "app-machine",
+    "id": "app-camel-routes",
     "source": {
-      "category": "apps",
+      "category": "Camel",
+      "subcategory": "Routes",
+      "type": "internal",
+      "title": "Camel routes",
+      "icon": "route",
+      "order": 1003,
+      "privileges": ["admin", "camel"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
       "config": {
+        "controller": "CamelRoutes",
         "headercolumns": [],
+        "queryfilters": [],
         "tableFieldsToDownload": [],
         "tableFieldsToFilter": [],
         "writeprivileges": [],
-        "queryfilters": [],
-        "url": "./grafana/d/nyx-machine/nyx-machine"
-      },
-      "icon": "tachometer-alt",
-      "order": 50,
-      "privileges": ["admin"],
-      "queryBarChecked": false,
-      "queryFilterChecked": false,
-      "timeSelectorChecked": true,
-      "timeRefresh": true,
-      "timeRefreshValue": "30s",
-      "title": "Machine",
-      "type": "grafana"
+        "index": "nyx_route_info-*",
+        "window_minutes": 60,
+        "refresh_seconds": 5,
+        "stale_seconds": 30
+      }
     }
   },
   {
     "index": "nyx_app",
     "id": "admin-landing",
     "source": {
-      "category": "Admin",
-      "subcategory": "Configuration",
+      "category": "Demo",
+      "subcategory": "LandingPage",
       "type": "internal",
       "title": "LandingPage",
       "icon": "home",
@@ -610,6 +650,15 @@
     }
   },
   {
+    "index": "nyx_indice",
+    "id": "camel-routes",
+    "source": {
+      "indicepattern": "nyx_route_info*",
+      "filtercolumn": "",
+      "privileges": ["admin", "camel"]
+    }
+  },
+  {
     "index": "nyx_translation",
     "id": "menu-admin",
     "source": {"area": "menus", "item": "Admin", "en": "Admin", "fr": "Admin"}
@@ -638,6 +687,31 @@
     "index": "nyx_translation",
     "id": "menu-lambdas",
     "source": {"area": "menus", "item": "Lambdas", "en": "Lambdas", "fr": "Lambdas"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-camel",
+    "source": {"area": "menus", "item": "Camel", "en": "Camel", "fr": "Camel"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-demo",
+    "source": {"area": "menus", "item": "Demo", "en": "Demo", "fr": "Démo"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-routes",
+    "source": {"area": "menus", "item": "Routes", "en": "Routes", "fr": "Routes"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-camel-routes",
+    "source": {"area": "menus", "item": "Camel routes", "en": "Camel routes", "fr": "Routes Camel"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-kaoto",
+    "source": {"area": "menus", "item": "Kaoto", "en": "Kaoto", "fr": "Kaoto"}
   },
   {
     "index": "nyx_translation",
@@ -711,11 +785,6 @@
   },
   {
     "index": "nyx_translation",
-    "id": "menu-machine",
-    "source": {"area": "menus", "item": "Machine", "en": "Machine", "fr": "Machine"}
-  },
-  {
-    "index": "nyx_translation",
     "id": "menu-monitoring",
     "source": {"area": "menus", "item": "Monitoring", "en": "Monitoring", "fr": "Supervision"}
   },
@@ -754,7 +823,7 @@
     "index": "nyx_app",
     "id": "app-pg-demo",
     "source": {
-      "category": "Admin",
+      "category": "Demo",
       "subcategory": "Postgres",
       "type": "pgsql-generic-table",
       "title": "Demo Postgres",
@@ -851,8 +920,8 @@
     "index": "nyx_app",
     "id": "app-map-demo",
     "source": {
-      "category": "Admin",
-      "subcategory": "Configuration",
+      "category": "Demo",
+      "subcategory": "Map Demo",
       "type": "generic-table",
       "title": "Map Demo",
       "icon": "map-marked-alt",

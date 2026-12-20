@@ -156,7 +156,7 @@ groups:
         # puisque la working set compte le heap verrouillé plus les fichiers mmap de Lucene. Le
         # 02/11 elasticsearch2 (heap 4 Gio, limite 6 Gio) stationnait à 91,8 % et franchissait le
         # seuil 263 fois par jour : chaque oscillation valait un firing puis un resolved, donc
-        # deux messages Matrix. keep_firing_for absorbe le battement, for laisse le temps de voir
+        # deux notifications. keep_firing_for absorbe le battement, for laisse le temps de voir
         # une vraie montée.
         expr: |
           container_memory_working_set_bytes{name!=""} / container_spec_memory_limit_bytes{name!=""} > 0.95
@@ -236,7 +236,7 @@ groups:
           severity: info
         annotations:
           summary: "Battement quotidien de la chaîne d'alertes"
-          description: "Cette alerte est toujours active et se répète toutes les 24 h : sa seule fonction est de prouver que Prometheus évalue, qu'Alertmanager route et que le pont publie. Si tu ne reçois plus ce message, la chaîne est rompue — pas forcément la plateforme."
+          description: "Cette alerte est toujours active et se répète toutes les 24 h : sa seule fonction est de prouver que Prometheus évalue, qu'Alertmanager route et que la notification sort. Si tu ne reçois plus ce message, la chaîne est rompue — pas forcément la plateforme."
 
       - alert: AlertmanagerDown
         expr: up{job="alertmanager"} == 0
@@ -246,32 +246,6 @@ groups:
         annotations:
           summary: "Alertmanager ne répond plus — aucune notification ne partira"
           description: "Prometheus continue d'évaluer et de pousser, Alertmanager garde les alertes en mémoire une fois revenu, mais pendant l'interruption rien n'est envoyé. Vérifier `docker logs alertmanager` (configuration invalide, volume, OOM)."
-
-      - alert: BridgeDown
-        expr: up{job="matrix_bridge"} == 0
-        for: 5m
-        labels:
-          severity: critical
-        annotations:
-          summary: "Le pont Matrix ne répond plus — aucune notification ne partira"
-          description: "Le service matrix_bridge n'expose plus /metrics. Alertmanager réessaie avec un back-off et conserve les alertes en file, mais elles n'arrivent pas tant que le pont est arrêté."
-
-      - alert: BridgeNotDelivering
-        # La condition testait l'âge du dernier envoi réussi : elle devenait vraie dès qu'une
-        # heure passait sans alerte, donc chaque nuit calme produisait un firing — et le message
-        # de l'alerte elle-même, publié par le pont, remettait last_success à jour et la
-        # résolvait deux minutes plus tard. Le 03/11 : dernier envoi à 00:10, firing à 01:11,
-        # résolution à 01:23 par sa propre notification. On teste maintenant ce que l'annotation
-        # annonce : des notifications arrivent et aucune ne sort.
-        expr: |
-          increase(matrix_bridge_notifications_total[15m]) > 0
-          and on() increase(matrix_bridge_sent_total[15m]) == 0
-        for: 10m
-        labels:
-          severity: critical
-        annotations:
-          summary: "Le pont reçoit des alertes et n'en publie plus"
-          description: "Des notifications arrivent au pont sans qu'aucune ne parte dans les quinze dernières minutes : jeton Matrix expiré, salon supprimé, ou bot expulsé. Les compteurs matrix_bridge_failed_total et les journaux du pont donnent le code HTTP exact. Le silence, lui, ne déclenche plus rien : le pont n'écrit que quand il y a une alerte."
 
       - alert: AlertmanagerConfigBroken
         expr: alertmanager_config_last_reload_successful == 0

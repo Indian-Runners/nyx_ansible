@@ -20,10 +20,8 @@ nyx_layout_dirs:
   - "{{ nyx_base_dir }}/logs/monitor_docker"
   - "{{ nyx_base_dir }}/logs/jaspercreator"
   - "{{ nyx_base_dir }}/logs/camels/camel1"
-  - "{{ nyx_base_dir }}/logs/camels/camel2"
-  # camel workers (context + routes written by Kaoto)
+  # camel worker (context + routes written by Kaoto)
   - "{{ nyx_base_dir }}/camels/camelworker1/routes"
-  - "{{ nyx_base_dir }}/camels/camelworker2/routes"
   # reports / notebooks / jasper
   - "{{ nyx_base_dir }}/jasper/jasperdef"
   - "{{ nyx_base_dir }}/jasper/jasperdef/examples"

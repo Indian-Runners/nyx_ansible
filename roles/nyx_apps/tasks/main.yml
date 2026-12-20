@@ -23,71 +23,6 @@
   ansible.builtin.debug:
     msg: "Elasticsearch: {{ (nyx_es_health.stdout | from_json).cluster_name }} is {{ (nyx_es_health.stdout | from_json).status }}"
 
-# The API workers initialize their Elasticsearch version at import time. On a
-# fresh host they may have started before Elasticsearch was ready; restart the
-# service once Elasticsearch is healthy if it still does not answer.
-- name: Check the REST API answers
-  ansible.builtin.command:
-    argv:
-      - docker
-      - run
-      - --rm
-      - --network
-      - "{{ nyx_docker_network }}"
-      - "{{ nyx_curl_image }}"
-      - -sS
-      - --max-time
-      - "5"
-      - -o
-      - /dev/null
-      - -w
-      - "%{http_code}"
-      - "{{ nyx_api_url }}/api/v1/config"
-  register: nyx_api_probe
-  until: nyx_api_probe.stdout | trim == '200'
-  retries: 3
-  delay: 4
-  changed_when: false
-  failed_when: false
-
-- name: Restart the REST API when it did not initialize
-  ansible.builtin.command:
-    argv:
-      - docker
-      - compose
-      - -p
-      - "{{ nyx_stack_project }}"
-      - -f
-      - "{{ nyx_compose_file }}"
-      - restart
-      - nyx_restapi
-  when: nyx_api_probe.stdout | trim != '200'
-  changed_when: true
-
-- name: Wait for the REST API to answer after restart
-  ansible.builtin.command:
-    argv:
-      - docker
-      - run
-      - --rm
-      - --network
-      - "{{ nyx_docker_network }}"
-      - "{{ nyx_curl_image }}"
-      - -sS
-      - --max-time
-      - "5"
-      - -o
-      - /dev/null
-      - -w
-      - "%{http_code}"
-      - "{{ nyx_api_url }}/api/v1/config"
-  register: nyx_api_probe_after
-  until: nyx_api_probe_after.stdout | trim == '200'
-  retries: 12
-  delay: 5
-  changed_when: false
-  when: nyx_api_probe.stdout | trim != '200'
-
 # ── Base index templates: keyword fields needed by the UI aggregations ───────
 - name: Load the base Elasticsearch index templates
   ansible.builtin.set_fact:
@@ -117,9 +52,18 @@
     label: "{{ item.name }}"
   register: nyx_index_template_result
   changed_when: false
-  failed_when: >-
-    nyx_index_template_result.stdout is defined
-    and not ((nyx_index_template_result.stdout | from_json).acknowledged | default(false))
+
+- name: Verify the base index templates were accepted
+  ansible.builtin.assert:
+    that:
+      - >-
+        nyx_index_template_result.results
+        | map(attribute='stdout')
+        | map('from_json')
+        | map(attribute='acknowledged')
+        | reject('equalto', true)
+        | list | length == 0
+    fail_msg: "An Elasticsearch index template was refused; see the task output above."
 
 - name: Read the existing Elasticsearch mappings
   ansible.builtin.command:
@@ -135,21 +79,21 @@
   register: nyx_es_mappings_raw
   changed_when: false
 
-- name: Find base indices with obsolete dynamic mappings
-  ansible.builtin.set_fact:
-    nyx_bad_base_indices: "{{ nyx_bad_base_indices | default([]) + [item.key] }}"
-  loop: "{{ (nyx_es_mappings_raw.stdout | from_json) | dict2items }}"
-  loop_control:
-    label: "{{ item.key }}"
-  when: >-
-    (item.key.startswith('nyx_module_info-')
-     and item.value.mappings.get('properties', {}).get('module', {}).get('type', '') != 'keyword')
-    or (item.key.startswith('nyx_apicalls-')
-        and item.value.mappings.get('properties', {}).get('method', {}).get('type', '') != 'keyword')
-    or (item.key == 'nyx_datasource'
-        and item.value.mappings.get('properties', {}).get('description', {}).get('type', '') != 'keyword')
+- name: List the Elasticsearch indices
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - "{{ nyx_es_url }}/_cat/indices?h=index&s=index"
+  register: nyx_all_indices
+  changed_when: false
 
-- name: Recreate base indices whose mapping predates the index templates
+- name: Delete leftover temporary rebuild indices
   ansible.builtin.command:
     argv:
       - docker
@@ -162,8 +106,193 @@
       - -X
       - DELETE
       - "{{ nyx_es_url }}/{{ item }}"
-  loop: "{{ nyx_bad_base_indices | default([]) }}"
+  loop: "{{ nyx_all_indices.stdout_lines | select('search', '__nyx_rebuild$') | list }}"
   changed_when: true
+  failed_when: false
+
+- name: Find indices whose mapping differs from the base index templates
+  ansible.builtin.command:
+    argv:
+      - python3
+      - "{{ role_path }}/files/index_mapping_diff.py"
+    stdin: "{{ {'templates': nyx_index_templates, 'mappings': (nyx_es_mappings_raw.stdout | from_json)} | to_json }}"
+  register: nyx_bad_indices_result
+  changed_when: false
+  delegate_to: localhost
+  become: false
+
+- name: Record the indices that need a rebuild from their templates
+  ansible.builtin.set_fact:
+    nyx_bad_base_indices: >-
+      {{ (nyx_bad_indices_result.stdout | from_json).bad_indices
+         | map(attribute='index') | list }}
+
+- name: Delete any leftover temporary rebuild index
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - DELETE
+      - "{{ nyx_es_url }}/{{ item }}__nyx_rebuild"
+  loop: "{{ nyx_bad_base_indices }}"
+  changed_when: false
+  failed_when: false
+
+- name: Create an empty temporary rebuild index
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - "{{ nyx_es_url }}/{{ item }}__nyx_rebuild"
+  loop: "{{ nyx_bad_base_indices }}"
+  register: nyx_temp_index_create
+  changed_when: true
+
+- name: Check the temporary rebuild indices were created
+  ansible.builtin.assert:
+    that:
+      - >-
+        nyx_temp_index_create.results | default([])
+        | map(attribute='stdout') | map('from_json')
+        | map(attribute='acknowledged') | reject('equalto', true)
+        | list | length == 0
+    fail_msg: "Creating a temporary rebuild index failed."
+
+- name: Copy the documents of mismatched indices to their temporary index
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - POST
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/_reindex?refresh=true"
+    stdin: >-
+      {{ {'source': {'index': item},
+          'dest': {'index': item ~ '__nyx_rebuild'}} | to_json }}
+  loop: "{{ nyx_bad_base_indices }}"
+  register: nyx_reindex_to_temp
+  changed_when: true
+  failed_when: false
+
+- name: Check the temporary copies succeeded
+  ansible.builtin.assert:
+    that:
+      - >-
+        nyx_reindex_to_temp.results | default([])
+        | map(attribute='stdout') | map('from_json')
+        | map(attribute='failures') | map('length') | sum == 0
+    fail_msg: "Reindexing a mismatched index to its temporary copy failed."
+
+- name: Drop the mismatched indices so they are recreated from the templates
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - DELETE
+      - "{{ nyx_es_url }}/{{ item }}"
+  loop: "{{ nyx_bad_base_indices }}"
+  changed_when: true
+
+- name: Recreate the indices from the templates before copying documents back
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - "{{ nyx_es_url }}/{{ item }}"
+  loop: "{{ nyx_bad_base_indices }}"
+  register: nyx_index_recreate
+  changed_when: true
+  # A running service may already have recreated the index with the template;
+  # resource_already_exists_exception is therefore fine here.
+  failed_when: false
+
+- name: Copy the documents back into the rebuilt indices
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - POST
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/_reindex?refresh=true"
+    stdin: >-
+      {{ {'source': {'index': item ~ '__nyx_rebuild'},
+          'dest': {'index': item}} | to_json }}
+  loop: "{{ nyx_bad_base_indices }}"
+  register: nyx_reindex_back
+  changed_when: true
+  failed_when: false
+
+- name: Check the rebuilt indices received their documents
+  ansible.builtin.assert:
+    that:
+      - >-
+        nyx_reindex_back.results | default([])
+        | map(attribute='stdout') | map('from_json')
+        | map(attribute='failures') | map('length') | sum == 0
+    fail_msg: "Reindexing a temporary index back into its rebuilt index failed."
+
+- name: Delete the temporary rebuild indices
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - DELETE
+      - "{{ nyx_es_url }}/{{ item }}__nyx_rebuild"
+  loop: "{{ nyx_bad_base_indices }}"
+  changed_when: false
+  failed_when: false
 
 - name: Ensure the report and lambda bootstrap indices exist
   ansible.builtin.command:
@@ -254,6 +383,72 @@
   when: item.stdout | trim == '404'
   changed_when: true
 
+# The API workers initialize their Elasticsearch version and read
+# `nyx_translation` at import time. On a fresh host they may have started before
+# Elasticsearch was ready, and the core indices must exist before restarting the
+# service (otherwise the import fails with index_not_found_exception).
+- name: Check the REST API answers
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - --max-time
+      - "5"
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - "{{ nyx_api_url }}/api/v1/config"
+  register: nyx_api_probe
+  until: nyx_api_probe.stdout | trim == '200'
+  retries: 3
+  delay: 4
+  changed_when: false
+  failed_when: false
+
+- name: Restart the REST API when it did not initialize
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ nyx_stack_project }}"
+      - -f
+      - "{{ nyx_compose_file }}"
+      - restart
+      - nyx_restapi
+  when: nyx_api_probe.stdout | trim != '200'
+  changed_when: true
+
+- name: Wait for the REST API to answer after restart
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - --max-time
+      - "5"
+      - -o
+      - /dev/null
+      - -w
+      - "%{http_code}"
+      - "{{ nyx_api_url }}/api/v1/config"
+  register: nyx_api_probe_after
+  until: nyx_api_probe_after.stdout | trim == '200'
+  retries: 12
+  delay: 5
+  changed_when: false
+  when: nyx_api_probe.stdout | trim != '200'
+
 - name: Map the menu order field on nyx_app
   ansible.builtin.command:
     argv:
@@ -310,7 +505,33 @@
     and ((nyx_seed_docs.stdout | from_json).status | default(201)) not in [200, 201]
     and (((nyx_seed_docs.stdout | from_json).error | default({})).type | default('')) != 'version_conflict_engine_exception'
 
-- name: Align the Logs and Lambdas apps with their dedicated menus
+- name: Remove the retired Machine application and menu translation
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - DELETE
+      - "{{ nyx_es_url }}/{{ item }}"
+  loop:
+    - nyx_app/_doc/app-machine
+    - nyx_translation/_doc/menu-machine
+  register: nyx_retired_machine_docs
+  changed_when: >-
+    nyx_retired_machine_docs.results | default([])
+    | map(attribute='stdout') | map('from_json')
+    | map(attribute='result') | select('equalto', 'deleted') | list | length > 0
+  failed_when: >-
+    nyx_retired_machine_docs.results | default([])
+    | map(attribute='stdout') | map('from_json')
+    | map(attribute='result') | reject('in', ['deleted', 'not_found']) | list | length > 0
+
+- name: Align the seeded apps with their dedicated menus
   ansible.builtin.command:
     argv:
       - docker
@@ -344,6 +565,26 @@
         subcategory: Lambdas
         icon: code
         order: 1002
+    - id: app-camel-routes
+      doc:
+        category: Camel
+        subcategory: Routes
+    - id: app-map-demo
+      doc:
+        category: Demo
+        subcategory: Map Demo
+    - id: admin-landing
+      doc:
+        category: Demo
+        subcategory: LandingPage
+    - id: app-pg-demo
+      doc:
+        category: Demo
+        subcategory: Postgres
+    - id: activity-calls
+      doc:
+        category: Demo
+        subcategory: Calls
   register: nyx_seed_app_updates
   changed_when: >-
     nyx_seed_app_updates.stdout is defined

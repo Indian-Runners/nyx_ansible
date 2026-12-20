@@ -1,10 +1,8 @@
 ---
-- name: Create the Matrix bridge directory when the module is enabled
+- name: Remove the retired Machine Grafana dashboard file
   ansible.builtin.file:
-    path: "{{ nyx_base_dir }}/matrix-bridge"
-    state: directory
-    mode: "0755"
-  when: nyx_modules.matrix_bridge | default(false)
+    path: "{{ nyx_base_dir }}/grafana-shared/dashboards/nyx-machine.json"
+    state: absent
 
 - name: Deploy the Node-RED flows when the module is enabled
   ansible.builtin.copy:
@@ -99,6 +97,76 @@
   register: nyx_compose_config_check
   changed_when: false
   failed_when: nyx_compose_config_check.rc != 0
+
+# The index templates must exist before the application services start: on a
+# fresh host they would otherwise auto-create nyx_module_info-*, docker_status,
+# nyx_route_info-*, nyx_report*-* with dynamic mappings that the templates can
+# no longer change. Start only Elasticsearch first, install the templates, then
+# let the Reconcile handler bring up the rest of the stack.
+- name: Start Elasticsearch before the application services
+  ansible.builtin.command:
+    argv: "{{ ['docker', 'compose', '-p', nyx_stack_project, '-f', nyx_compose_file, 'up', '-d'] + (nyx_es_nodes | map(attribute='name') | list) }}"
+  changed_when: false
+
+- name: Wait for Elasticsearch before installing index templates
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - "{{ nyx_es_url }}/_cluster/health"
+  register: nyx_es_preflight_health
+  until: >-
+    nyx_es_preflight_health.rc == 0
+    and (nyx_es_preflight_health.stdout | from_json).status in ['green', 'yellow']
+  retries: "{{ nyx_es_wait_retries | default(60) }}"
+  delay: "{{ nyx_es_wait_delay | default(5) }}"
+  changed_when: false
+
+- name: Load the base Elasticsearch index templates before starting services
+  ansible.builtin.set_fact:
+    nyx_compose_index_templates: "{{ lookup('ansible.builtin.file', role_path ~ '/../nyx_apps/files/seed/nyx_index_templates.json') | from_json }}"
+
+- name: Install the base Elasticsearch index templates before starting services
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/_index_template/{{ item.name }}"
+    stdin: "{{ item.body | to_json }}"
+  loop: "{{ nyx_compose_index_templates }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: nyx_compose_index_template_result
+  changed_when: false
+
+- name: Verify the base index templates were accepted
+  ansible.builtin.assert:
+    that:
+      - >-
+        nyx_compose_index_template_result.results
+        | map(attribute='stdout')
+        | map('from_json')
+        | map(attribute='acknowledged')
+        | reject('equalto', true)
+        | list | length == 0
+    fail_msg: "An Elasticsearch index template was refused; see the task output above."
 
 - name: Apply the file changes before anything downstream needs the stack
   ansible.builtin.meta: flush_handlers

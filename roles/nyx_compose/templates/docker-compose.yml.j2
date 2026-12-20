@@ -372,7 +372,7 @@ services:
     logging: *default-logging
 
   #########################################################################
-  # CAMEL WORKERS
+  # CAMEL WORKER
   #########################################################################
   camelworker1:
     image: {{ nyx_images.camelworker1 }}
@@ -381,25 +381,14 @@ services:
     # the worker alive after a save from Kaoto.
     restart: always
     environment:
-      - workflow=CamelWorker1
+      # Matches the worker directory name and the Kaoto file link
+      # (/kaoto/files/?worker=camelworker1&file=camelworker1.camel.yaml).
+      - workflow=camelworker1
       - CAMEL_WORKER_VERSION={{ nyx_images.camelworker1.split(':')[1] }}
     volumes:
       - {{ nyx_base_dir }}/logs/camels/camel1:/app/logs
       - {{ nyx_base_dir }}/camels/camelworker1/camel-context.xml:/app/camel-context.xml
       - {{ nyx_base_dir }}/camels/camelworker1/routes:/app/routes
-    logging: *default-logging
-
-  camelworker2:
-    image: {{ nyx_images.camelworker2 }}
-    container_name: camelworker2
-    restart: always
-    environment:
-      - workflow=CamelWorker2
-      - CAMEL_WORKER_VERSION={{ nyx_images.camelworker2.split(':')[1] }}
-    volumes:
-      - {{ nyx_base_dir }}/logs/camels/camel2:/app/logs
-      - {{ nyx_base_dir }}/camels/camelworker2/camel-context.xml:/app/camel-context.xml
-      - {{ nyx_base_dir }}/camels/camelworker2/routes:/app/routes
     logging: *default-logging
 
   #########################################################################
@@ -422,19 +411,6 @@ services:
       - elasticsearch
     restart: always
     logging: *default-logging
-{% if nyx_modules.matrix_bridge %}
-
-  matrix_bridge:
-    image: {{ nyx_images.matrix_bridge }}
-    container_name: matrix_bridge
-    restart: unless-stopped
-    command: ['python', '-u', '/app/bridge.py']
-    env_file:
-      - {{ nyx_config_dir }}/nyx/matrix.env
-    volumes:
-      - {{ nyx_base_dir }}/matrix-bridge/bridge.py:/app/bridge.py:ro
-    logging: *default-logging
-{% endif %}
 {% if nyx_modules.jasper %}
 
   nyx-jasper-creator:
@@ -478,20 +454,16 @@ services:
 
   monitor_docker:
     image: {{ nyx_images.monitor_docker }}
+    container_name: monitor_docker
     env_file:
       - ./config/monitor_docker.env
     environment:
+      # Single-server deployment: one monitor_docker instance.
       NODE_NAME: "1"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - {{ nyx_base_dir }}/logs/monitor_docker:/opt/sources/logs
-    deploy:
-      mode: "global"
-      restart_policy:
-        condition: "on-failure"
-      update_config:
-        parallelism: 1
-        delay: "60s"
+    restart: unless-stopped
     logging: *default-logging
 {% endif %}
 {% if nyx_modules.prometheus %}

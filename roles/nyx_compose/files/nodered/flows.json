@@ -14,6 +14,13 @@
     "info": "Report workflow: forwards STEP1 jobs to the report runner on STEP2 and stores STEP3 results in nyx_reporttask-*."
   },
   {
+    "id": "nyx-camel",
+    "type": "tab",
+    "label": "NYX Camel",
+    "disabled": false,
+    "info": "Collects ROUTE_STATUS from the Camel worker into Elasticsearch (nyx_route_info-*) for the Camel routes screen and its Kaoto links."
+  },
+  {
     "id": "nyx-stomp",
     "type": "stomp-server",
     "name": "AMQC",
@@ -227,6 +234,60 @@
     "headers": [],
     "x": 660,
     "y": 220,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "rc-status-in",
+    "type": "stomp in",
+    "z": "nyx-camel",
+    "name": "ROUTE_STATUS",
+    "server": "nyx-stomp",
+    "ack": "auto",
+    "topic": "/topic/ROUTE_STATUS",
+    "x": 160,
+    "y": 80,
+    "wires": [
+      [
+        "rc-prepare"
+      ]
+    ]
+  },
+  {
+    "id": "rc-prepare",
+    "type": "function",
+    "z": "nyx-camel",
+    "name": "Prepare route status bulk",
+    "func": "var payload = msg.payload;\nif (typeof payload === 'string') {\n    try { payload = JSON.parse(payload); } catch (e) { node.warn('Invalid route status JSON'); return null; }\n}\nif (!payload) { return null; }\nvar items = Array.isArray(payload) ? payload : [payload];\nvar hdr = msg.headers || {};\nvar hdrWorkflow = hdr.workflow || hdr.Workflow || '';\nvar d = new Date();\nvar dd = d.toISOString();\nvar idx = 'nyx_route_info-' + d.getFullYear() + '.' + String(d.getMonth() + 1).padStart(2, '0');\nvar bulk = '';\nfor (var i = 0; i < items.length; i++) {\n    var item = items[i];\n    if (!item) { continue; }\n    if (!item.workflow && hdrWorkflow) { item.workflow = hdrWorkflow; }\n    item['@timestamp'] = dd;\n    var routeId = String(item.RouteId || item.name || ('route' + i)).replace(/^\"|\"$/g, '');\n    var id = (item.workflow || 'camel') + '-' + routeId;\n    bulk += JSON.stringify({index: {_index: idx, _id: id}}) + '\\n' + JSON.stringify(item) + '\\n';\n}\nif (!bulk) { return null; }\nmsg.payload = bulk;\nmsg.headers = {'Content-Type': 'application/x-ndjson'};\nreturn msg;",
+    "outputs": 1,
+    "noerr": 0,
+    "x": 400,
+    "y": 80,
+    "wires": [
+      [
+        "rc-es-bulk"
+      ]
+    ]
+  },
+  {
+    "id": "rc-es-bulk",
+    "type": "http request",
+    "z": "nyx-camel",
+    "name": "Elasticsearch bulk",
+    "method": "POST",
+    "ret": "txt",
+    "paytoqs": "ignore",
+    "url": "http://elasticsearch:9200/_bulk",
+    "tls": "",
+    "persist": false,
+    "proxy": "",
+    "insecureHTTPParser": false,
+    "authType": "",
+    "senderr": false,
+    "headers": [],
+    "x": 660,
+    "y": 80,
     "wires": [
       []
     ]

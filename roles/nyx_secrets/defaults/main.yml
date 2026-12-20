@@ -18,7 +18,6 @@ nyx_optional_secret_names:
   - smtp_password
   - grafana_smtp_password
   - grafana_api_key
-  - matrix_token
   - s3_access_key
   - s3_secret_key
   - github_client_secret

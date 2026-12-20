@@ -44,7 +44,13 @@
               }
             },
             "color": {
-              "type": "keyword"
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
             },
             "connections": {
               "type": "long"
@@ -294,7 +300,7 @@
               "fields": {
                 "keyword": {
                   "type": "keyword",
-                  "ignore_above": 256
+                  "ignore_above": 32766
                 }
               }
             },
@@ -978,6 +984,84 @@
             },
             "location": {
               "type": "keyword"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "nyx_route_info",
+    "body": {
+      "index_patterns": [
+        "nyx_route_info*"
+      ],
+      "priority": 100,
+      "template": {
+        "mappings": {
+          "properties": {
+            "@timestamp": {
+              "type": "date"
+            },
+            "workflow": {
+              "type": "keyword"
+            },
+            "RouteId": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 256
+                }
+              }
+            },
+            "State": {
+              "type": "keyword"
+            },
+            "EndpointUri": {
+              "type": "text",
+              "fields": {
+                "keyword": {
+                  "type": "keyword",
+                  "ignore_above": 512
+                }
+              }
+            },
+            "UptimeMillis": {
+              "type": "long"
+            },
+            "ExchangesTotal": {
+              "type": "long"
+            },
+            "ExchangesCompleted": {
+              "type": "long"
+            },
+            "ExchangesFailed": {
+              "type": "long"
+            },
+            "ExchangesInflight": {
+              "type": "long"
+            },
+            "FailuresHandled": {
+              "type": "long"
+            },
+            "MeanProcessingTime": {
+              "type": "long"
+            },
+            "MaxProcessingTime": {
+              "type": "long"
+            },
+            "MinProcessingTime": {
+              "type": "long"
+            },
+            "LastExchangeCompletedTimestamp": {
+              "type": "long"
+            },
+            "LastExchangeFailureTimestamp": {
+              "type": "long"
+            },
+            "StartTimestamp": {
+              "type": "long"
             }
           }
         }

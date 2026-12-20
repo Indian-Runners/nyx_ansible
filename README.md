@@ -24,13 +24,16 @@ roles/nyx_apps        ES health, ILM bootstrap, core indices, admin account, con
 roles/nyx_verify      assertions: services running, cluster not red, HTTPS 200, API version
 tests/render-compose.yml  renders everything with docker compose config -q (no daemon, no root)
 docs/configuration.md     step-by-step guide to prepare inventory, secrets, TLS, modules and validation
+docs/aws-deployment.md    copy-paste AWS CLI + Ansible commands, step by step
 ```
 
 ## Quick start
 
-See [docs/configuration.md](docs/configuration.md) for the full configuration
-procedure (variable precedence, local inventory, TLS, modules, secrets, checks,
-and post-deploy operations).
+See [docs/aws-deployment.md](docs/aws-deployment.md) for a copy-paste,
+step-by-step AWS deployment (create the EC2 instance, deploy, verify, update,
+delete). See [docs/configuration.md](docs/configuration.md) for the full
+configuration procedure (variable precedence, local inventory, TLS, modules,
+secrets, checks, and post-deploy operations).
 
 ```bash
 pip install ansible-core              # or your distribution's ansible
@@ -95,12 +98,20 @@ Tags select a slice of the run:
 
 Mandatory: Elasticsearch, Redis, ActiveMQ, PostgreSQL, nginx and the NYX core
 (`nyx_restapi`, `nyx_rest_helper`, `nyx_ui_v3`, `nyx_lambda_1`, `nyx_ws_server`,
-`nyx_reportrunner_1`, `nyx_scheduler`, `camelworker1/2`, `ilm_bootstrap`).
+`nyx_reportrunner_1`, `nyx_scheduler`, `camelworker1`, `ilm_bootstrap`).
 Toggleable: `kibana`, `kibananyx`, `grafana` (with `grafananyx` + `grafana_db_syncer`),
 `nodered`, `kaoto` (+ `kaoto_files`), `cerebro`, `jupylab`, `logs`, `controls`,
 `prometheus` (with `cadvisor`, `node-exporter`, `elasticsearch_exporter`,
-`alertmanager`), `monitor_docker`, `jasper`, `converter`, `matrix_bridge`,
+`alertmanager`), `monitor_docker`, `jasper`, `converter`,
 `ssh_attacks`, `redis_commander`.
+
+The base install ships a single Camel worker (`camelworker1`, YAML routes under
+`camels/camelworker1/routes/`). When `kaoto` is enabled, the seeded console
+includes the **Kaoto** external app and a dedicated **Camel** menu with the
+**Camel routes** controller screen, whose per-route Kaoto link opens the
+worker's `camelworker1.camel.yaml`. The
+Node-RED flow collects the worker's `ROUTE_STATUS` publications into
+`nyx_route_info-*` for that screen.
 
 A disabled module disappears from `docker-compose.yml`; with
 `nyx_remove_orphans: true` its containers are removed. The nginx configuration is
@@ -118,7 +129,7 @@ Never in git. `nyx_secrets` resolves each credential as:
    one locks the services out of that credential, the store and
    PostgreSQL/ActiveMQ data keep the old one (the admin password is stored hashed
    in Elasticsearch once applied);
-4. the operator-supplied keys (`smtp_password`, `grafana_api_key`, `matrix_token`,
+4. the operator-supplied keys (`smtp_password`, `grafana_api_key`,
    S3 keys, OAuth client secrets) default to empty.
 
 The environment files are written 0600 and every task touching a secret runs
@@ -172,11 +183,11 @@ runs in CI beside `ansible-lint`.
   `playbooks/deploy.yml --check --diff`, adopt one service at a time, and note
   that `nyx_stack_project` differs (`docker-compose` there).
 - The nginx configuration is not gated per module (see *Modules*).
-- Grafana dashboards (`nyx-platform`, `nyx-machine`, `node-exporter-full`) are
-  provisioned from `roles/nyx_compose/files/grafana-dashboards/` via the file
-  provider; `grafana_db_syncer` mirrors the database into grafananyx for the
-  read-only default apps (up to one minute delay).
-- `matrix_bridge` and `ssh_attacks` need values that only an operator has
-  (`nyx_env.matrix_*`, the `ssh-attacks/geolite2` GeoIP databases).
+- Grafana dashboards (`nyx-platform`, `node-exporter-full`) are provisioned
+  from `roles/nyx_compose/files/grafana-dashboards/` via the file provider;
+  `grafana_db_syncer` mirrors the database into grafananyx for the read-only
+  default apps (up to one minute delay).
+- `ssh_attacks` needs values that only an operator has (the
+  `ssh-attacks/geolite2` GeoIP databases).
 - `jupylab` pulls the published `snuids/jupyterlab:v1.1.0`; the production instance still
   runs the older locally built `jupyter-lab-image` until its compose is switched.

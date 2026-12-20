@@ -30,7 +30,7 @@ nyx_docker_users: ["{{ nyx_adminssh_user }}"]
 # ── Modules: false removes the module's services from the compose file ──────
 # (Elasticsearch, Redis, ActiveMQ, PostgreSQL, nginx and the NYX core —
 #  nyx_restapi, nyx_rest_helper, nyx_ui_v3, nyx_lambda_1, nyx_ws_server,
-#  nyx_reportrunner_1, nyx_scheduler and the camel workers — are mandatory.)
+#  nyx_reportrunner_1, nyx_scheduler and the camel worker — are mandatory.)
 nyx_modules:
   kibana: true
   kibananyx: true
@@ -46,7 +46,6 @@ nyx_modules:
   monitor_docker: true
   jasper: true
   converter: true
-  matrix_bridge: false
   ssh_attacks: false
   redis_commander: true
 
@@ -108,14 +107,13 @@ nyx_images:
   postgres: postgres:18.7
   nyx_restapi: snuids/nyx_rest:v3.23.5
   nyx_rest_helper: snuids/nyx_rest_helper:v3.23.5
-  nyx_ui_v3: snuids/nyx_ui:v3.6.61
+  nyx_ui_v3: snuids/nyx_ui:v3.6.65
   nyx_lambda_1: snuids/nyx_lambda:v1.6.6
   nyx_converter: gotenberg/gotenberg:9.9.2-libreoffice
   nyx_reportrunner_1: snuids/nyx-reportrunner:v1.9.36
   nyx_scheduler: snuids/nyx_reportscheduler:v1.0.13
   nyx_ws_server: snuids/nyx_ws_server:v1.2.5
-  camelworker1: snuids/camel4:v1.6
-  camelworker2: snuids/camel4:v1.11
+  camelworker1: snuids/camel4:v1.11
   nginx: openresty/openresty:alpine
   monitor_docker: snuids/nyxmonitordocker:v1.1.2
   prometheus: prom/prometheus:v3.8.1
@@ -123,7 +121,6 @@ nyx_images:
   node_exporter: prom/node-exporter:v1.10.2
   elasticsearch_exporter: prometheuscommunity/elasticsearch-exporter:v1.11.0
   alertmanager: prom/alertmanager:v0.34.2
-  matrix_bridge: python:3.12-alpine
   nyx_jasper_creator: snuids/nyx-jasper-creator:1.0.22
   ssh_attacks: snuids/ssh-attacks:v1.0.0
 
@@ -182,9 +179,6 @@ nyx_env:
   privacy_contact: ""
   # JupyterLab
   jupyter_base_url: /jupylab/
-  # Matrix bridge
-  matrix_homeserver: ""
-  matrix_room: ""
   # Misc
   cookiesecure: 0
   python_unbuffered: 1
