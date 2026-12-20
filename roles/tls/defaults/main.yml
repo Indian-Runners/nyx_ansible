@@ -1,0 +1,8 @@
+---
+# nyx_tls_mode: letsencrypt | selfsigned | none  (in group_vars/all.yml)
+# The nginx container mounts nyx_tls_archive_dir as /certs and reads the two
+# numbered files from there: certbot writes real files there and symlinks in
+# live/ read correctly from inside the container only through the archive dir.
+nyx_tls_certbot_packages:
+  - certbot
+nyx_tls_renew_hook_script: /etc/letsencrypt/renewal-hooks/deploy/nyx-nginx-reload.sh

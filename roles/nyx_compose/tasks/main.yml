@@ -1,0 +1,72 @@
+---
+- name: Copy the static configuration files
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    mode: "{{ item.mode | default('0644') }}"
+    force: "{{ not (item.once | default(false)) }}"
+  loop: "{{ nyx_static_files }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: Reconcile the stack
+
+- name: Render the Prometheus scrape configuration
+  ansible.builtin.template:
+    src: prometheus.yml.j2
+    dest: "{{ nyx_base_dir }}/prometheus.yml"
+    mode: "0644"
+  notify: Reconcile the stack
+
+- name: Render the Grafana provisioning files
+  ansible.builtin.template:
+    src: "grafana/{{ item }}.j2"
+    dest: "{{ nyx_base_dir }}/grafana-shared/provisioning/{{ item }}"
+    mode: "0644"
+  loop:
+    - datasources/prometheus.yml
+    - dashboards/dashboards.yml
+  notify: Reconcile the stack
+
+- name: 'Render the service environment files (0600: they hold credentials)'
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ nyx_config_dir }}/{{ item.dest }}"
+    mode: "0600"
+  loop: "{{ nyx_env_files }}"
+  loop_control:
+    label: "{{ item.dest }}"
+  notify: Reconcile the stack
+
+- name: Render the compose file
+  ansible.builtin.template:
+    src: docker-compose.yml.j2
+    dest: "{{ nyx_compose_dir }}/docker-compose.yml"
+    mode: "0640"
+  notify: Reconcile the stack
+
+- name: Render the nginx configuration
+  ansible.builtin.template:
+    src: nginx/default.conf.j2
+    dest: "{{ nyx_base_dir }}/nginx/default.conf"
+    mode: "0644"
+  notify:
+    - Reconcile the stack
+    - Reload nginx
+
+- name: Check the rendered compose file parses
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ nyx_stack_project }}"
+      - -f
+      - "{{ nyx_compose_dir }}/docker-compose.yml"
+      - config
+      - --quiet
+  register: nyx_compose_config_check
+  changed_when: false
+  failed_when: nyx_compose_config_check.rc != 0
+
+- name: Apply the file changes before anything downstream needs the stack
+  ansible.builtin.meta: flush_handlers

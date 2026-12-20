@@ -1,0 +1,40 @@
+---
+name: lint
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  ansible-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ansible-core, ansible-lint and the collections
+        run: |
+          pip install ansible-core ansible-lint
+          ansible-galaxy collection install -r requirements.yml
+      - name: ansible-lint
+        run: ansible-lint
+
+  render-compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install ansible-core and the collections
+        run: |
+          pip install ansible-core
+          ansible-galaxy collection install -r requirements.yml
+      - name: Render and validate the compose file (no docker daemon needed)
+        run: ansible-playbook tests/render-compose.yml
+      - name: Render with every module disabled
+        run: |
+          ansible-playbook tests/render-compose.yml \
+            -e '{"nyx_modules": {"kibana": false, "kibananyx": false, "grafana": false, "grafananyx": false, "nodered": false, "kaoto": false, "cerebro": false, "jupylab": false, "logs": false, "controls": false, "prometheus": false, "monitor_docker": false, "jasper": false, "converter": false, "matrix_bridge": false, "ssh_attacks": false, "redis_commander": false}}'

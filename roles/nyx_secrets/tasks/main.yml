@@ -1,0 +1,65 @@
+---
+- name: Check the secret store on the host
+  ansible.builtin.stat:
+    path: "{{ nyx_secret_file }}"
+  register: nyx_secret_file_stat
+
+- name: Read the existing secret store
+  ansible.builtin.slurp:
+    src: "{{ nyx_secret_file }}"
+  register: nyx_secret_slurp
+  when: nyx_secret_file_stat.stat.exists
+  no_log: true
+
+- name: Start from the stored values
+  ansible.builtin.set_fact:
+    nyx_secret_store: >-
+      {{ (nyx_secret_slurp.content | b64decode | from_yaml)
+         if nyx_secret_file_stat.stat.exists else {} }}
+  no_log: true
+
+- name: Generate the missing credentials
+  ansible.builtin.set_fact:
+    nyx_secret_store: >-
+      {{ nyx_secret_store | combine({ item: (nyx_secret_store[item]
+         | default(lookup('ansible.builtin.password', '/dev/null length=32 chars=ascii_lowercase,digits'))) }) }}
+  loop: "{{ nyx_generated_secret_names }}"
+  no_log: true
+
+- name: Fill the optional keys with an empty string when absent
+  ansible.builtin.set_fact:
+    nyx_secret_store: >-
+      {{ nyx_secret_store | combine({item: (nyx_secret_store[item] | default(''))}) }}
+  loop: "{{ nyx_optional_secret_names }}"
+  no_log: true
+
+- name: Ensure the directory that holds the secret store exists
+  ansible.builtin.file:
+    path: "{{ nyx_secret_file | dirname }}"
+    state: directory
+    mode: "0755"
+
+- name: Persist the secret store (0600, root)
+  ansible.builtin.copy:
+    dest: "{{ nyx_secret_file }}"
+    content: "{{ nyx_secret_store | to_nice_yaml }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+
+- name: Merge the vault overrides on top of the host store
+  ansible.builtin.set_fact:
+    nyx_sec: >-
+      {{ nyx_sec | default({}) | combine({ item:
+         ((lookup('vars', 'vault_' ~ item, default='') | length > 0)
+           | ternary(lookup('vars', 'vault_' ~ item),
+                     nyx_secret_store[item] | default(''))) }) }}
+  loop: "{{ nyx_generated_secret_names + nyx_optional_secret_names }}"
+  no_log: true
+
+- name: Summarise what was resolved (names only, never values)
+  ansible.builtin.debug:
+    msg: >-
+      secrets resolved: {{ nyx_sec.keys() | list | join(', ') }}; not configured (empty):
+      {{ nyx_sec | dict2items | selectattr('value', 'equalto', '') | map(attribute='key') | list | join(', ') }}

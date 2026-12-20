@@ -1,0 +1,34 @@
+---
+# Example production instance (energy.example.org) — what differs from group_vars/all.yml.
+nyx_domain: energy.example.org
+nyx_tls_mode: letsencrypt
+nyx_tls_email: admin@example.org
+nyx_tls_cert_file: fullchain4.pem   # certbot archive number reached by renewal
+nyx_tls_key_file: privkey4.pem
+nyx_amqc_bind_ip: 127.0.0.1         # e.g. a Tailscale address the PLCs publish to STOMP on
+nyx_ssh_attacks_hostname: nyx-host-01
+nyx_modules:
+  kibana: true
+  kibananyx: true
+  grafana: true
+  grafananyx: true
+  nodered: true
+  kaoto: true
+  cerebro: true
+  jupylab: true
+  logs: true
+  controls: true
+  prometheus: true
+  monitor_docker: true
+  jasper: true
+  converter: true
+  matrix_bridge: true
+  ssh_attacks: true
+  redis_commander: true
+nyx_env:
+  welcome_message: NYX Monitoring Platform
+  smtp_user: noreply@example.org
+  smtp_from: noreply@example.org
+  grafana_smtp_user: alerts@example.org
+  grafana_smtp_from: alerts@example.org
+  grafana_smtp_from_name: NYX Alerts

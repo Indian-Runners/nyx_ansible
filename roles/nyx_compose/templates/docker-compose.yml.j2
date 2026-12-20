@@ -1,0 +1,562 @@
+# Managed by Ansible — nyx_compose role. Do not edit on the host: change
+# group_vars/all.yml or host_vars/<host>.yml and run the playbook again.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "5"
+
+services:
+
+{% for n in nyx_es_nodes %}
+  {{ n.name }}:
+    image: {{ nyx_images.elasticsearch }}
+    hostname: "{{ n.hostname }}"
+    user: "1000:1000"
+    environment:
+      node.name: "{{ n.node_name }}"
+      node.roles: '{{ n.roles }}'
+      bootstrap.memory_lock: "true"
+      ES_JAVA_OPTS: "-Xms{{ n.heap }} -Xmx{{ n.heap }}"
+      cluster.name: "{{ nyx_es_cluster_name }}"
+      cluster.routing.allocation.enable: "all"
+      discovery.seed_hosts: "elasticsearch"
+      xpack.security.enabled: "false"
+      TAKE_FILE_OWNERSHIP: "true"
+      indices.query.bool.max_clause_count: 50000
+      search.max_buckets: 9999999
+      search.max_open_scroll_context: 20000
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - "{{ nyx_base_dir }}/{{ n.name }}:/usr/share/elasticsearch/data"
+      - "{{ nyx_base_dir }}/{{ n.name }}-config:/usr/share/elasticsearch/config"
+    deploy:
+      resources:
+        limits:
+          memory: {{ n.memory }}
+    logging: *default-logging
+
+{% endfor %}
+  ilm_bootstrap:
+    image: {{ nyx_images.ilm_bootstrap }}
+    container_name: ilm_bootstrap
+    depends_on:
+      - elasticsearch
+    volumes:
+      - {{ nyx_base_dir }}/ilm/bootstrap.sh:/bootstrap.sh:ro
+    entrypoint: ["sh", "/bootstrap.sh"]
+    environment:
+      - ELK_URL=elasticsearch
+      - ELK_PORT=9200
+      - ELK_SSL=false
+      - RETENTION_DAYS={{ nyx_retention_days }}
+    restart: "no"
+    logging: *default-logging
+{% if nyx_modules.kibana %}
+
+  kibana:
+    image: {{ nyx_images.kibana }}
+    depends_on:
+      - elasticsearch
+    environment:
+      ELASTICSEARCH_HOSTS: "http://elasticsearch:9200"
+      SERVER_BASEPATH: "/kibana"
+      SERVER_REWRITEBASEPATH: "false"
+      XPACK_SECURITY_ENABLED: "false"
+      XPACK_GRAPH_ENABLED: "false"
+      XPACK_REPORTING_ENABLED: "true"
+      XPACK_MONITORING_ENABLED: "true"
+      XPACK_ML_ENABLED: "false"
+      XPACK_SECURITY_AUDIT_ENABLED: "true"
+      TZ: "{{ nyx_timezone }}"
+    restart: unless-stopped
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.kibananyx %}
+
+  kibananyx:
+    image: {{ nyx_images.kibananyx }}
+    depends_on:
+      - elasticsearch
+    env_file:
+      - ./config/kibananyx.env
+    restart: unless-stopped
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.grafana %}
+
+  grafana:
+    image: {{ nyx_images.grafana }}
+    container_name: grafana
+    env_file:
+      - ./config/grafana.env
+    environment:
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s:%(http_port)s/grafana/"
+      GF_SECURITY_ALLOW_EMBEDDING: true
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGIN_ADMIN_ENABLED: true
+      GF_PLUGIN_ADMIN_EXTERNAL_MANAGE_ENABLED: true
+      GF_INSTALL_PLUGINS: marcusolsson-treemap-panel
+    volumes:
+      - "{{ nyx_base_dir }}/grafana/:/var/lib/grafana"
+      - "{{ nyx_base_dir }}/grafana-shared/provisioning:/etc/grafana/provisioning"
+      - "{{ nyx_base_dir }}/grafana-shared/dashboards:/etc/grafana/shared/dashboards"
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.grafananyx %}
+
+  grafananyx:
+    image: {{ nyx_images.grafananyx }}
+    container_name: grafananyx
+    env_file:
+      - ./config/grafananyx.env
+    environment:
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s:%(http_port)s/grafananyx/"
+      GF_SECURITY_ALLOW_EMBEDDING: true
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+    volumes:
+      - "{{ nyx_base_dir }}/grafananyx-plugins:/var/lib/grafana/plugins"
+      - "{{ nyx_base_dir }}/grafananyx/:/var/lib/grafana"
+      - "{{ nyx_base_dir }}/grafana-shared/provisioning:/etc/grafana/provisioning"
+      - "{{ nyx_base_dir }}/grafana-shared/dashboards:/etc/grafana/shared/dashboards"
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.grafana %}
+
+  grafana_db_syncer:
+    image: {{ nyx_images.grafana_db_syncer }}
+    container_name: grafana_db_syncer
+    volumes:
+      - "{{ nyx_base_dir }}/grafana:/source:ro"
+      - "{{ nyx_base_dir }}/grafananyx:/dest"
+    command: ["/bin/sh", "-c", "apk add --no-cache sqlite && while true; do sleep 60; if [ -f /source/grafana.db ]; then sqlite3 /source/grafana.db '.backup /dest/grafana.db'; chown 472:472 /dest/grafana.db; echo 'DB synced at' $(date); fi; done"]
+    restart: unless-stopped
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.nodered %}
+
+  nodered:
+    image: {{ nyx_images.nodered }}
+    container_name: nodered
+    env_file:
+      - ./config/nodered.env
+    volumes:
+      - "{{ nyx_base_dir }}/nodered:/data"
+      - "{{ nyx_base_dir }}/reportrunner/generatedreports/:/generatedreports"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    links:
+      - nyx_restapi
+    restart: always
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.kaoto %}
+
+  kaoto:
+    # Apache Camel visual designer — designer only, files stay in the browser.
+    # Pinned by digest: the `main` tag moves with every upstream commit.
+    image: {{ nyx_images.kaoto }}
+    container_name: kaoto
+    restart: always
+    logging: *default-logging
+
+  kaoto_files:
+    # File API for Kaoto: lists workers, reads/writes routes/*.camel.yaml.
+    # No authentication here: nginx (/kaoto/files/) carries the session and
+    # the `kaoto` privilege. No published port.
+    image: {{ nyx_images.kaoto_files }}
+    container_name: kaoto_files
+    restart: always
+    environment:
+      - CAMELS_DIR=/camels
+      - TZ={{ nyx_timezone }}
+    volumes:
+      - {{ nyx_base_dir }}/camels:/camels
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.cerebro %}
+
+  cerebro:
+    image: {{ nyx_images.cerebro }}
+    depends_on:
+      - elasticsearch
+    restart: always
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.jupylab %}
+
+  jupylab:
+    image: {{ nyx_images.jupylab }}
+    env_file:
+      - ./config/jupylab.env
+    volumes:
+      - {{ nyx_base_dir }}/notebooks:/workspace/notebooks
+      - {{ nyx_base_dir }}/camels:/workspace/camels
+      - {{ nyx_base_dir }}/jasper/jasperdef:/workspace/jaspers
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.logs %}
+
+  nyx_logs:
+    image: {{ nyx_images.nyx_logs }}
+    restart: unless-stopped
+    volumes:
+      - {{ nyx_base_dir }}/logs:/logs
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.controls %}
+
+  nyx_controls:
+    image: {{ nyx_images.nyx_controls }}
+    restart: unless-stopped
+    logging: *default-logging
+{% endif %}
+
+  #########################################################################
+  # BROKER
+  #########################################################################
+  amqc:
+    image: {{ nyx_images.amqc }}
+    ports:
+      - "{{ nyx_amqc_bind_ip }}:61613:61613"
+    env_file:
+      - ./config/amqc.env
+    volumes:
+      - "{{ nyx_base_dir }}/activemq:/opt/activemq/data"
+    restart: unless-stopped
+    logging: *default-logging
+
+  #########################################################################
+  # DATA STORES
+  #########################################################################
+  redis:
+    image: {{ nyx_images.redis }}
+    logging: *default-logging
+{% if nyx_modules.redis_commander %}
+
+  redis_commander:
+    image: {{ nyx_images.redis_commander }}
+    environment:
+      - REDIS_HOSTS=local:redis:6379
+      - URL_PREFIX=/rediscom
+    restart: unless-stopped
+    depends_on:
+      redis:
+        condition: service_started
+    logging: *default-logging
+{% endif %}
+
+  postgres:
+    image: {{ nyx_images.postgres }}
+    env_file:
+      - ./config/postgres.env
+    volumes:
+      - "{{ nyx_base_dir }}/postgres18:/var/lib/postgresql"
+      - "{{ nyx_base_dir }}/notebooks:/tmp"
+    logging: *default-logging
+
+  #########################################################################
+  # NYX CORE
+  #########################################################################
+  nyx_restapi:
+    image: {{ nyx_images.nyx_restapi }}
+    command: gunicorn -b 0.0.0.0:8000 --log-config restapilog.conf -w 3 nyx_rest_api_plus:app
+    restart: always
+    env_file:
+      - ./config/nyx/restapi.env
+    volumes:
+      - "{{ nyx_base_dir }}/reportrunner/generatedreports/:/opt/sources/outputs/"
+      - "{{ nyx_base_dir }}/logs/restapi:/opt/sources/logs"
+      - "{{ nyx_base_dir }}/logs:/logs"
+    logging: *default-logging
+
+  nyx_rest_helper:
+    image: {{ nyx_images.nyx_rest_helper }}
+    container_name: nyx_rest_helper
+    restart: always
+    env_file:
+      - ./config/nyx/resthelper.env
+    volumes:
+      - "{{ nyx_base_dir }}/logs/resthelper/:/opt/sources/logs/"
+      - "{{ nyx_base_dir }}/reportrunner/generatedreports/:/opt/sources/outputs/"
+    logging: *default-logging
+
+  nyx_ui_v3:
+    image: {{ nyx_images.nyx_ui_v3 }}
+    container_name: nyx_ui_v3
+    environment:
+      - BASE_PATH=/
+    restart: always
+    logging: *default-logging
+
+  nyx_lambda_1:
+    image: {{ nyx_images.nyx_lambda_1 }}
+    container_name: nyx_lambda_1
+    restart: always
+    env_file:
+      - ./config/nyx/lambda_1.env
+    volumes:
+      - "{{ nyx_base_dir }}/logs/lambdas/runner1:/opt/sources/logs/"
+      - "{{ nyx_base_dir }}/notebooks/lambdas/runner_1:/opt/sources/notebooks"
+    logging: *default-logging
+{% if nyx_modules.converter %}
+
+  nyx_converter:
+    # PDF conversion only: Gotenberg with LibreOffice, no Chromium. The report
+    # runner posts the rendered file and writes the PDF the answer carries.
+    image: {{ nyx_images.nyx_converter }}
+    container_name: nyx_converter
+    restart: always
+    command:
+      - gotenberg
+      - --api-port=3000
+      - --api-timeout=180s
+      - --libreoffice-auto-start=true
+      - --libreoffice-max-queue-size=2
+      - --libreoffice-max-memory=800MB
+      - --libreoffice-restart-after=25
+      - --log-level=warn
+    logging: *default-logging
+{% endif %}
+
+  nyx_reportrunner_1:
+    image: {{ nyx_images.nyx_reportrunner_1 }}
+    container_name: nyx_reportrunner_1
+    restart: always
+    env_file:
+      - ./config/nyx/reportrunner_1.env
+    volumes:
+      - {{ nyx_base_dir }}/jasper/jasperdef:/opt/sources/jasperdef
+      - {{ nyx_base_dir }}/logs/reportrunner:/opt/sources/logs
+      - "{{ nyx_base_dir }}/reportrunner/generatedreports/:/opt/sources/generated/"
+      - "{{ nyx_base_dir }}/notebooks/reports/:/opt/sources/reports"
+    logging: *default-logging
+
+  nyx_scheduler:
+    image: {{ nyx_images.nyx_scheduler }}
+    container_name: nyx_reportscheduler
+    restart: always
+    env_file:
+      - ./config/nyx/scheduler.env
+    volumes:
+      - "{{ nyx_base_dir }}/logs/reportscheduler:/opt/sources/logs/"
+      - "{{ nyx_base_dir }}/reportrunner/generatedreports/:/opt/sources/generated/"
+      - "{{ nyx_base_dir }}/reportrunner/:/opt/sources/reports"
+    logging: *default-logging
+
+  nyx_ws_server:
+    image: {{ nyx_images.nyx_ws_server }}
+    container_name: nyx_ws_server
+    restart: always
+    env_file:
+      - ./config/nyx/ws_server.env
+    environment:
+      - "CONFIG=[{ 'name': 'UI', 'port': 8280 }]"
+    logging: *default-logging
+
+  #########################################################################
+  # CAMEL WORKERS
+  #########################################################################
+  camelworker1:
+    image: {{ nyx_images.camelworker1 }}
+    container_name: camelworker1
+    # A route file that changed makes the loader exit 1: restart always keeps
+    # the worker alive after a save from Kaoto.
+    restart: always
+    environment:
+      - workflow=CamelWorker1
+      - CAMEL_WORKER_VERSION={{ nyx_images.camelworker1.split(':')[1] }}
+    volumes:
+      - {{ nyx_base_dir }}/logs/camels/camel1:/app/logs
+      - {{ nyx_base_dir }}/camels/camelworker1/camel-context.xml:/app/camel-context.xml
+      - {{ nyx_base_dir }}/camels/camelworker1/routes:/app/routes
+    logging: *default-logging
+
+  camelworker2:
+    image: {{ nyx_images.camelworker2 }}
+    container_name: camelworker2
+    restart: always
+    environment:
+      - workflow=CamelWorker2
+      - CAMEL_WORKER_VERSION={{ nyx_images.camelworker2.split(':')[1] }}
+    volumes:
+      - {{ nyx_base_dir }}/logs/camels/camel2:/app/logs
+      - {{ nyx_base_dir }}/camels/camelworker2/camel-context.xml:/app/camel-context.xml
+      - {{ nyx_base_dir }}/camels/camelworker2/routes:/app/routes
+    logging: *default-logging
+
+  #########################################################################
+  # EDGE
+  #########################################################################
+  nginx:
+    image: {{ nyx_images.nginx }}
+    ports:
+      - "{{ nyx_https_port }}:443"
+    volumes:
+      - {{ nyx_base_dir }}/logs/nginx:/usr/local/openresty/nginx/logs/
+      - "{{ nyx_base_dir }}/nginx/:/etc/nginx/conf.d/"
+      - {{ nyx_base_dir }}/reportrunner/generatedreports:/www/generatedreports
+      - {{ nyx_tls_archive_dir }}:/certs
+      - {{ nyx_tls_live_dir }}:/certs2
+    links:
+{% if nyx_modules.kibana %}
+      - kibana
+{% endif %}
+      - elasticsearch
+    restart: always
+    logging: *default-logging
+{% if nyx_modules.matrix_bridge %}
+
+  matrix_bridge:
+    image: {{ nyx_images.matrix_bridge }}
+    container_name: matrix_bridge
+    restart: unless-stopped
+    command: ['python', '-u', '/app/bridge.py']
+    env_file:
+      - {{ nyx_config_dir }}/nyx/matrix.env
+    volumes:
+      - {{ nyx_base_dir }}/matrix-bridge/bridge.py:/app/bridge.py:ro
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.jasper %}
+
+  nyx-jasper-creator:
+    image: {{ nyx_images.nyx_jasper_creator }}
+    container_name: nyx-jasper-creator
+    restart: unless-stopped
+    env_file:
+      - ./config/nyx/jaspercreator.env
+    volumes:
+      - {{ nyx_base_dir }}/reportrunner/generatedreports:/app/reports
+      - {{ nyx_base_dir }}/jasper/jasperdef:/app/jasperdef
+      - {{ nyx_base_dir }}/logs/jaspercreator/:/app/logs/
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.ssh_attacks %}
+
+  ssh-attacks:
+    build:
+      context: {{ nyx_base_dir }}/ssh-attacks
+    image: {{ nyx_images.ssh_attacks }}
+    container_name: ssh-attacks
+    restart: unless-stopped
+    environment:
+      ES_URL: "http://elasticsearch:9200"
+      AUTH_LOG: "/var/log/auth.log"
+      GEOIP_DB: "/geolite2/GeoLite2-City.mmdb"
+      GEOIP_ASN_DB: "/geolite2/GeoLite2-ASN.mmdb"
+      GEOIP_ONLINE: "true"
+      GEOIP_ONLINE_INTERVAL: "5"
+      INDEX_PREFIX: "security_ssh_attacks"
+      HOST_NAME: "{{ nyx_ssh_attacks_hostname | default(inventory_hostname) }}"
+      POLL_SECONDS: "5"
+      START_FROM: "beginning"
+    volumes:
+      - "/var/log:/var/log:ro"
+      - "{{ nyx_base_dir }}/ssh-attacks/state:/state"
+      - "{{ nyx_base_dir }}/ssh-attacks/geolite2:/geolite2:ro"
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.monitor_docker %}
+
+  monitor_docker:
+    image: {{ nyx_images.monitor_docker }}
+    env_file:
+      - ./config/monitor_docker.env
+    environment:
+      NODE_NAME: "1"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - {{ nyx_base_dir }}/logs/monitor_docker:/opt/sources/logs
+    deploy:
+      mode: "global"
+      restart_policy:
+        condition: "on-failure"
+      update_config:
+        parallelism: 1
+        delay: "60s"
+    logging: *default-logging
+{% endif %}
+{% if nyx_modules.prometheus %}
+
+  prometheus:
+    image: {{ nyx_images.prometheus }}
+    container_name: prometheus
+    volumes:
+      - {{ nyx_base_dir }}/prometheus.yml:/etc/prometheus/prometheus.yml
+      - {{ nyx_base_dir }}/prometheus-rules.yml:/etc/prometheus/rules.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+      - '--web.console.libraries=/usr/share/prometheus/console_libraries'
+      - '--web.console.templates=/usr/share/prometheus/consoles'
+    logging: *default-logging
+
+  cadvisor:
+    image: {{ nyx_images.cadvisor }}
+    container_name: cadvisor
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:rw
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+    logging: *default-logging
+
+  node-exporter:
+    image: {{ nyx_images.node_exporter }}
+    container_name: node-exporter
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+      - {{ nyx_base_dir }}/node_exporter_textfile:/host/textfile:ro
+    command:
+      - '--path.procfs=/host/proc'
+      - '--path.sysfs=/host/sys'
+      - '--collector.textfile.directory=/host/textfile'
+      - '--collector.filesystem.ignored-mount-points="^/(sys|proc|dev|host|etc)($$|/)"'
+    logging: *default-logging
+
+  elasticsearch_exporter:
+    image: {{ nyx_images.elasticsearch_exporter }}
+    container_name: elasticsearch_exporter
+    restart: unless-stopped
+    command:
+      - '--es.uri=http://elasticsearch:9200'
+      - '--es.all'
+      - '--collector.clustersettings'
+      - '--es.indices'
+      - '--es.shards'
+      - '--collector.snapshots'
+      - '--collector.slm'
+      - '--es.timeout=20s'
+      - '--web.listen-address=:9114'
+    logging: *default-logging
+
+  alertmanager:
+    image: {{ nyx_images.alertmanager }}
+    container_name: alertmanager
+    restart: unless-stopped
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    volumes:
+      - {{ nyx_base_dir }}/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    logging: *default-logging
+{% endif %}
+
+volumes:
+  prometheus_data: {}
+  alertmanager_data: {}

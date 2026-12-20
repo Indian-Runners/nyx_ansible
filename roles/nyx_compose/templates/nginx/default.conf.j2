@@ -1,0 +1,1139 @@
+# Managed by Ansible — nyx_compose role.
+# OpenResty: the nyx_<app>_<token> cookie check in Lua against Redis.
+# Only the certificate file names are templated; edit the template, never the
+# copy on the host.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    '' close;
+}
+
+# Rate Limiting Zones
+map $http_origin $amqc_cors_origin {
+    default "";
+    "http://localhost:8080" "http://localhost:8080";
+    "http://127.0.0.1:8080" "http://127.0.0.1:8080";
+}
+
+limit_req_zone $binary_remote_addr zone=general:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=api:10m rate=20r/s;
+limit_req_zone $binary_remote_addr zone=auth:10m rate=5r/s;
+    # Le login est la seule route qu'un inconnu peut frapper sans token : quota très bas,
+    # 20 par minute avec une réserve de 10, pour écarter les scripts avant Python.
+    limit_req_zone $binary_remote_addr zone=login:10m rate=20r/m;
+limit_req_zone $binary_remote_addr zone=static:10m rate=50r/s;
+
+#upstream upstream_ipython {
+#  server anaconda:8888;
+#  keepalive 32;
+#}
+
+#upstream anacondawebsocket {
+#    server anaconda:8888;
+#}
+
+##############################################################################################
+# ESNODEBAL
+##############################################################################################
+
+server {
+    listen 9200;
+
+
+
+    location / {
+
+      resolver 127.0.0.11 valid=5s ipv6=off;
+      set $es_node_upstream "http://elasticsearch:9200";
+
+	    proxy_set_header           X-Real-IP   $remote_addr;
+            proxy_set_header           X-Forwarded-For  $proxy_add_x_forwarded_for;
+            proxy_set_header           X-Forwarded-Proto  $scheme;
+            proxy_set_header           X-Forwarded-Server  $host;
+            proxy_set_header           X-Forwarded-Host  $host;
+            proxy_set_header           Host  $host;
+
+ 	    proxy_hide_header 'Access-Control-Allow-Origin';
+
+        
+            if ($request_method = 'OPTIONS' ) {
+                # if request method is options we immediately return with 200 OK.
+                return 200;
+            }
+
+
+      proxy_pass $es_node_upstream;
+      proxy_redirect off;
+    }
+}
+
+
+##############################################################################################
+# rpnui
+##############################################################################################
+
+server {
+    listen 443 ssl;
+
+#error_page  405     =200 $uri;
+
+#    access_log /var/log/nginx/nginx_access.log;
+#    error_log /var/log/nginx/nginx_error.log notice;
+
+    rewrite_log on;
+    
+    client_max_body_size 100M;
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 50000;
+    gzip_proxied expired no-cache no-store private auth;
+    gzip_types text/plain text/css text/xml text/javascript application/x-javascript application/javascript application/xml application/json image/svg+xml;
+    # Niveau 6 : ces fichiers sont servis a chaque ouverture de la console, le CPU par requete
+    # est negligeable devant les octets evites.
+    gzip_comp_level 6;
+    gzip_disable "MSIE [1-6]\.";
+
+    ssl_certificate /certs/{{ nyx_tls_cert_file }};
+    ssl_certificate_key /certs/{{ nyx_tls_key_file }};
+
+    ssl_session_cache builtin:1000 shared:SSL:10m;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers HIGH:!aNULL:!eNULL:!EXPORT:!CAMELLIA:!DES:!MD5:!PSK:!RC4;
+    ssl_prefer_server_ciphers on;
+
+    server_tokens off;
+
+    resolver 127.0.0.11 valid=5s ipv6=off;
+    set $amqc_ws_upstream "http://amqc:61614";
+    set $amqc_api_upstream "http://amqc:8180";
+    set $amqc_upstream "http://amqc:8180";
+    set $nyx_logs_upstream "http://nyx_logs";
+    set $nyx_controls_upstream "http://nyx_controls";
+    set $kibana_upstream "http://kibana:5601";
+    set $grafana_upstream "http://grafana:3000";
+    set $grafananyx_upstream "http://grafananyx:3000";
+    set $cerebro_upstream "http://cerebro:9000";
+    set $kibananyx_upstream "http://kibananyx:5601";
+    set $es_upstream "http://elasticsearch:9200";
+    set $jupylab_upstream "http://jupylab:8888";
+    set $nyx_ws_upstream "http://nyx_ws_server:8280";
+    set $nodered_upstream "http://nodered:1880";
+    set $kaoto_upstream "http://kaoto:8080";
+
+    # Security Headers
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+    # Content-Security-Policy - Uncomment and customize as needed
+    # add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';" always;
+
+#========= ACTIVEMQ MONITORING
+
+    location = /amqc {
+      return 302 /amqc/;
+    }
+
+    location = /amqc/ {
+      return 302 /amqc/AMQC/index.html?brokerip=$host&brokerport=443&brokername=localhost&urlprefix=amqc/;
+    }
+
+    location = /amqc/ws {
+      rewrite ^/amqc/ws$ / break;
+      proxy_set_header Host $host;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;
+
+      proxy_connect_timeout 10s;
+      proxy_send_timeout 3600s;
+      proxy_read_timeout 3600s;
+      proxy_buffering off;
+
+      proxy_pass $amqc_ws_upstream;
+      proxy_redirect off;
+    }
+
+    location ^~ /amqc/api/ {
+      rewrite ^/amqc/api/(.*)$ /api/$1 break;
+      proxy_hide_header Access-Control-Allow-Origin;
+      proxy_hide_header Access-Control-Allow-Credentials;
+      proxy_hide_header Access-Control-Allow-Methods;
+      proxy_hide_header Access-Control-Allow-Headers;
+
+      add_header Access-Control-Allow-Origin $amqc_cors_origin always;
+      add_header Access-Control-Allow-Credentials "true" always;
+      add_header Access-Control-Allow-Methods "GET, POST, OPTIONS" always;
+      add_header Access-Control-Allow-Headers "Authorization, Content-Type" always;
+      add_header Vary "Origin" always;
+
+      # Location-level add_header replaces the server's inherited headers.
+      add_header X-Frame-Options "SAMEORIGIN" always;
+      add_header X-Content-Type-Options "nosniff" always;
+      add_header X-XSS-Protection "1; mode=block" always;
+      add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+      add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+      add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+
+      if ($request_method = OPTIONS) {
+        return 204;
+      }
+
+      proxy_set_header Host $host;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-Host $host;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_connect_timeout 10s;
+      proxy_send_timeout 60s;
+      proxy_read_timeout 60s;
+
+      proxy_pass $amqc_api_upstream;
+      proxy_redirect ~^http://amqc:8180/(.*)$ /amqc/$1;
+    }
+
+    location ^~ /amqc/ {
+      rewrite ^/amqc/(.*)$ /$1 break;
+      proxy_set_header Host $host;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+      proxy_set_header X-Forwarded-Host $host;
+
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;
+
+      proxy_connect_timeout 10s;
+      proxy_send_timeout 60s;
+      proxy_read_timeout 60s;
+
+      # Strip the public prefix for both /AMQC assets and /api broker requests.
+      proxy_pass $amqc_upstream;
+      proxy_redirect ~^http://amqc:8180/(.*)$ /amqc/$1;
+    }
+
+#========= LOGS
+
+    location /logs/ {
+         
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-NginX-Proxy true;
+
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+
+      proxy_pass $nyx_logs_upstream;
+      proxy_redirect off;
+    }
+
+#========= CONTROLS
+
+    location /controls/ {
+
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-NginX-Proxy true;
+
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+
+      proxy_pass $nyx_controls_upstream;
+      proxy_redirect off;
+    }
+
+
+#========= CODE GRAPH (graphify)
+
+    location /graph/  {
+       limit_req zone=static burst=100 nodelay;
+       limit_req_status 429;
+
+       # Static development artefact: the graphify graph.html of the NYX repos. Kept out of
+       # /generatedreports/ on purpose — scripts/purge_generatedreports.sh deletes anything older
+       # than 90 days there, and this file must survive. Same guard as the reports: the session
+       # cookie (no Authorization header — it is a browser navigation) is checked against
+       # `nyx_tok_` in Redis, 403 without/unknown session, 503 when Redis is unreachable.
+       resolver 127.0.0.11 valid=5s ipv6=off;
+       access_by_lua_block{
+          local tok = ngx.var.cookie_nyx_reports or ngx.var.cookie_nyx_kibananyx
+          if not tok then
+             ngx.log(ngx.ERR, "graph: no session cookie from ", ngx.var.remote_addr)
+             ngx.exit(ngx.HTTP_FORBIDDEN)
+             return
+          end
+
+          local redis = require "resty.redis"
+          local red = redis:new()
+          red:set_timeout(1000)
+
+          local ok, err = red:connect("redis", 6379)
+          if not ok then
+             ngx.log(ngx.ERR, "graph: redis unreachable: ", err)
+             ngx.exit(ngx.HTTP_SERVICE_UNAVAILABLE)
+             return
+          end
+
+          local res, err = red:get("nyx_tok_" .. tok)
+          if not res then
+             ngx.log(ngx.ERR, "graph: redis get failed: ", err)
+             ngx.exit(ngx.HTTP_SERVICE_UNAVAILABLE)
+             return
+          end
+
+          if res == ngx.null then
+             ngx.log(ngx.ERR, "graph: unknown session from ", ngx.var.remote_addr)
+             ngx.exit(ngx.HTTP_FORBIDDEN)
+             return
+          end
+       }
+
+       # Served straight from the mounted config directory (/data/nyx/nginx -> /etc/nginx/conf.d):
+       # no new volume, nothing to recreate, and the files travel with the nginx config backup.
+       # Only *.conf is included by nginx, so the html sitting here is never read as configuration.
+       alias /etc/nginx/conf.d/graph/;
+       index index.html;
+       autoindex off;
+    }
+
+
+#========= REPORTS
+
+    location /generatedreports/  {
+       limit_req zone=static burst=100 nodelay;
+       limit_req_status 429;
+
+       # A report is a business document: the uuid4 in the file name is a secret, not an access
+       # control, and a link shared by mail or chat used to stay valid for ever. The console opens
+       # the file with window.open(), so the browser sends the session cookie and it can be checked
+       # here against `nyx_tok_` in Redis, like /rediscom/ does.
+       # `nyx_reports` is the cookie this is meant to check once nyx_rest sets it; `nyx_kibananyx`
+       # carries the same session token today, so existing sessions keep working through the move.
+       resolver 127.0.0.11 valid=5s ipv6=off;
+       access_by_lua_block{
+          local tok = ngx.var.cookie_nyx_reports or ngx.var.cookie_nyx_kibananyx
+          if not tok then
+             ngx.log(ngx.WARN, "generatedreports: no session cookie from ", ngx.var.remote_addr)
+             ngx.exit(ngx.HTTP_FORBIDDEN)
+             return
+          end
+
+          local redis = require "resty.redis"
+          local red = redis:new()
+          red:set_timeout(1000)
+
+          local ok, err = red:connect("redis", 6379)
+          if not ok then
+             -- Fail closed, and say so: an unavailable Redis is not a forbidden user.
+             ngx.log(ngx.ERR, "generatedreports: redis unreachable: ", err)
+             ngx.exit(ngx.HTTP_SERVICE_UNAVAILABLE)
+             return
+          end
+
+          local res, err = red:get("nyx_tok_" .. tok)
+          if not res then
+             ngx.log(ngx.ERR, "generatedreports: redis get failed: ", err)
+             ngx.exit(ngx.HTTP_SERVICE_UNAVAILABLE)
+             return
+          end
+
+          if res == ngx.null then
+             ngx.log(ngx.WARN, "generatedreports: unknown session from ", ngx.var.remote_addr)
+             ngx.exit(ngx.HTTP_FORBIDDEN)
+             return
+          end
+       }
+       
+       # CORS Headers for localhost:8080
+       add_header Access-Control-Allow-Origin "http://localhost:8080" always;
+       add_header Access-Control-Allow-Methods "GET, HEAD, OPTIONS" always;
+       add_header Access-Control-Allow-Headers "Content-Type, Authorization, X-Requested-With" always;
+       add_header Access-Control-Allow-Credentials "true" always;
+       
+       # Handle preflight requests
+       if ($request_method = 'OPTIONS') {
+           return 204;
+       }
+       
+       root /www;
+    }
+
+
+
+#========== AKIBANA 
+    location   ~* /kibana(\/socket\.io)/ {
+          rewrite ^/kibana/(.*)/ /$1/ break;
+          proxy_set_header X-Real-IP $remote_addr;
+          proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+          proxy_set_header Host $host;
+
+
+#return 403;
+            proxy_pass $kibananyx_upstream;
+#            proxy_http_version 1.1;
+#            proxy_set_header Upgrade $http_upgrade;
+#            proxy_set_header Connection $connection_upgrade;
+#            proxy_redirect off;
+     }
+
+#========= PORTAINER
+
+     #     location /portainer/ {
+     #    proxy_pass http://portainer:9000/portainer/;
+     #    proxy_http_version 1.1;
+     #    proxy_set_header Upgrade $http_upgrade;
+     #    proxy_set_header Connection "upgrade";
+     #    proxy_set_header Host $host;
+     #    proxy_set_header X-Real-IP $remote_addr;
+     #    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+     #    proxy_set_header X-Forwarded-Proto $scheme;
+     #}
+
+#========= KIBANA
+
+    location /kibana/ {
+            rewrite ^/kibana/(.*)$ /$1 break;
+
+#       auth_basic "Restricted"; #For Basic Auth
+#       auth_basic_user_file /etc/nginx/conf.d/.htpasswd; #For Basic Auth
+            resolver 127.0.0.11 valid=5s ipv6=off;
+            access_by_lua_block{
+              
+              local redis = require "resty.redis"
+              local red = redis:new()
+              red:set_timeout(1000) -- 1 sec
+                 
+              local ok, err = red:connect("redis", 6379)
+              if not ok then
+                 ngx.exit(ngx.HTTP_FORBIDDEN)
+                 return
+              end
+                 
+              tok=ngx.var.cookie_nyx_kibana
+              if not tok then
+                 ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                 return
+              end
+                 
+              rediskey="nyx_kibana_"..tok
+              local res, err = red:get(rediskey)
+              if not res then
+                 ngx.exit(ngx.HTTP_CONFLICT)
+                 return
+              end
+              
+              if res == ngx.null then
+                 ngx.exit(ngx.HTTP_NOT_ALLOWED)
+                 return
+              end
+              
+           }  
+       proxy_pass $kibana_upstream;
+       proxy_redirect off;
+    }
+
+#========= GRAFANA
+
+    location /grafana/ {
+
+            resolver 127.0.0.11 valid=5s ipv6=off;
+            access_by_lua_block{
+
+              local redis = require "resty.redis"
+              local red = redis:new()
+              red:set_timeout(1000) -- 1 sec
+
+              local ok, err = red:connect("redis", 6379)
+              if not ok then
+                 ngx.exit(ngx.HTTP_FORBIDDEN)
+                 return
+              end
+
+              tok=ngx.var.cookie_nyx_kibana
+              if not tok then
+                 ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                 return
+              end
+
+              rediskey="nyx_grafana_"..tok
+              local res, err = red:get(rediskey)
+              if not res then
+                 ngx.exit(ngx.HTTP_CONFLICT)
+                 return
+              end
+
+              if res == ngx.null then
+                 ngx.exit(ngx.HTTP_NOT_ALLOWED)
+                 return
+              end
+
+           }
+       
+       # Supprimer le préfixe /grafana
+
+       # Proxy vers Grafana
+       proxy_pass $grafana_upstream;
+
+       # Pour que Grafana gère correctement les assets derrière un sub_path
+       proxy_redirect off;
+    }
+
+    location /grafananyx/ {
+
+            resolver 127.0.0.11 valid=5s ipv6=off;
+            access_by_lua_block{
+
+              local redis = require "resty.redis"
+              local red = redis:new()
+              red:set_timeout(1000) -- 1 sec
+
+              local ok, err = red:connect("redis", 6379)
+              if not ok then
+                 ngx.exit(ngx.HTTP_FORBIDDEN)
+                 return
+              end
+
+              tok=ngx.var.cookie_nyx_kibana
+              if not tok then
+                 ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                 return
+              end
+
+              rediskey="nyx_grafananyx_"..tok
+              local res, err = red:get(rediskey)
+              if not res then
+                 ngx.exit(ngx.HTTP_CONFLICT)
+                 return
+              end
+
+              if res == ngx.null then
+                 ngx.exit(ngx.HTTP_NOT_ALLOWED)
+                 return
+              end
+
+           }
+
+       # Supprimer le préfixe /grafana
+
+       # Proxy vers Grafana
+       proxy_pass $grafananyx_upstream;
+
+       # Pour que Grafana gère correctement les assets derrière un sub_path
+       proxy_redirect off;
+    }
+
+#========= CEREBRO
+
+    location /cerebro/ {
+          rewrite ^/cerebro/(.*)$ /$1 break;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-NginX-Proxy true;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+
+            resolver 127.0.0.11 valid=5s ipv6=off;
+            access_by_lua_block{
+
+              local redis = require "resty.redis"
+              local red = redis:new()
+              red:set_timeout(1000) -- 1 sec
+
+              local ok, err = red:connect("redis", 6379)
+              if not ok then
+                 ngx.exit(ngx.HTTP_FORBIDDEN)
+                 return
+              end
+
+              tok=ngx.var.cookie_nyx_cerebro
+              if not tok then
+                 ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                 return
+              end
+
+              rediskey="nyx_cerebro_"..tok
+              local res, err = red:get(rediskey)
+              if not res then
+                 ngx.exit(ngx.HTTP_CONFLICT)
+                 return
+              end
+
+              if res == ngx.null then
+                 ngx.exit(ngx.HTTP_NOT_ALLOWED)
+                 return
+              end
+
+           }
+          proxy_pass $cerebro_upstream;
+          proxy_redirect off;
+
+          limit_except PUT GET POST HEAD OPTIONS {
+          deny all;
+        }
+    }
+
+#========= KIBANA NYX
+
+    location /kibananyx/ {
+            rewrite ^/kibananyx/(.*)$ /$1 break;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-NginX-Proxy true;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+
+	         resolver 127.0.0.11 valid=5s ipv6=off;
+            access_by_lua_block{
+              url = ngx.var.request_uri
+
+
+              args, err = ngx.req.get_uri_args()
+
+
+
+              if string.match(url, "api/rollup") then
+                ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                return
+              end
+
+              if string.match(url, "api/license") then
+                ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                return
+              end
+
+              if string.match(url, "api/console/proxy") then
+                ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                return
+              end
+
+              if string.match(url, "app/timelion") then
+                ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                return
+              end
+
+              if string.match(url, "app/canvas") then
+                ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                return
+              end
+
+              if string.match(url, "app/infra") then
+                ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                return
+              end
+
+              if string.match(url, "app/apm") then
+                ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                return
+              end
+
+              for key, val in pairs(args) do
+                 if (val == "title") and (key=="fields") then
+                   ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                   return
+                 end
+                 if (val == "dashboard") and (key=="type") then
+                   ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                   return
+                 end
+              end
+
+              if string.match(url, "api/index_management/") then
+                ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                return
+              end
+
+              if string.match(url, "saved_objects/index-pattern") then
+                ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                return
+              end
+
+
+              if string.match(url, "api/spaces") then
+                ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                return
+              end
+
+
+              local redis = require "resty.redis"
+              local red = redis:new()
+              red:set_timeout(1000) -- 1 sec
+
+              local ok, err = red:connect("redis", 6379)
+              if not ok then
+                 ngx.exit(ngx.HTTP_FORBIDDEN)
+                 return
+              end
+           
+    	      tok=ngx.var.cookie_nyx_kibananyx
+	      if not tok then
+                 ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                 return
+              end
+
+              rediskey="nyx_tok_"..tok
+              local res, err = red:get(rediskey)
+              if not res then
+                 ngx.exit(ngx.HTTP_CONFLICT)
+                 return
+              end
+
+	      if res == ngx.null then
+                 ngx.exit(ngx.HTTP_NOT_ALLOWED)
+                 return
+              end
+
+              if string.match( ngx.var.request_uri,"_msearch") then 
+		 ngx.req.read_body()
+                 red:set("nyx_kib_msearch"..tok,ngx.var.request_body)
+              end 
+	   }
+	  proxy_pass $kibananyx_upstream;
+          proxy_redirect off;
+
+          limit_except PUT GET POST HEAD OPTIONS {
+          deny all;
+        }
+    }
+
+    # L'ancienne adresse de la console Vue 3 pendant la comparaison : les liens deja partages
+    # continuent d'arriver sur la console de production. Le fragment (#/main/...) n'est pas
+    # transmis par le serveur, il est conserve par le navigateur.
+    location ^~ /nyxv3/ {
+      return 301 /;
+    }
+
+
+#========= REST API
+    # Doit précéder /api/ : nginx retient la correspondance exacte, et cette route ne doit
+    # pas hériter du quota général de 20 requêtes par seconde.
+    location = /api/v1/cred/login {
+
+      resolver 127.0.0.11 valid=5s ipv6=off;
+      set $nyx_api_upstream "http://nyx_restapi:8000";
+
+      limit_req zone=login burst=10 nodelay;
+      limit_req_status 429;
+
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-NginX-Proxy true;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_pass $nyx_api_upstream;
+      proxy_redirect off;
+    }
+
+    location /api/ {
+
+      resolver 127.0.0.11 valid=5s ipv6=off;
+      set $nyx_api_upstream "http://nyx_restapi:8000";
+
+      limit_req zone=api burst=40 nodelay;
+      limit_req_status 429;
+
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-NginX-Proxy true;
+
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+
+      proxy_pass $nyx_api_upstream;
+      proxy_redirect off;
+    }
+
+    location /swaggerui/ {
+
+      allow 127.0.0.1;
+      allow 100.64.0.0/10;        # Tailscale (CGNAT)
+      allow 203.0.113.10;         # example team office IP
+      deny all;
+
+      resolver 127.0.0.11 valid=5s ipv6=off;
+      set $nyx_api_upstream "http://nyx_restapi:8000";
+
+      limit_req zone=general burst=20 nodelay;
+      limit_req_status 429;
+
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-NginX-Proxy true;
+
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+
+      proxy_pass $nyx_api_upstream;
+      proxy_redirect off;
+    }
+
+    # /swagger.json décrit toute l'API, y compris les routes non documentées : ce n'est pas une
+    # page publique. Accessible depuis le réseau Tailscale et depuis les IP de l'équipe, refusé
+    # ailleurs. Pour ajouter une IP : dupliquer la ligne « allow ».
+    location /swagger.json {
+
+      allow 127.0.0.1;
+      allow 100.64.0.0/10;        # Tailscale (CGNAT)
+      allow 203.0.113.10;         # example team office IP
+      deny all;
+
+      resolver 127.0.0.11 valid=5s ipv6=off;
+      set $nyx_api_upstream "http://nyx_restapi:8000";
+
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-NginX-Proxy true;
+
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+
+      proxy_pass $nyx_api_upstream;
+      proxy_redirect off;
+    }
+
+#========= EXTERNALES
+
+    location /externalesama73/ {
+      rewrite ^/externalesama73/(.*)$ /$1 break;
+
+      limit_req zone=auth burst=10 nodelay;
+      limit_req_status 429;
+
+      auth_basic "Restricted";
+      auth_basic_user_file /etc/nginx/conf.d/.htpasswd;
+
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-NginX-Proxy true;
+
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+
+      proxy_pass $es_upstream;
+      proxy_redirect off;
+    }
+
+
+
+#========= RETOUR DE LA CONNEXION GITHUB
+    # Une `redirect_uri` OAuth ne peut pas porter de fragment : GitHub appelle donc `/oauth?code=...`,
+    # un chemin que le serveur statique de la console ne connait pas (404). On sert l'index, et
+    # `normalizeOAuthLocation()` de la console deplace ensuite la requete dans le fragment.
+    location = /oauth {
+      resolver 127.0.0.11 valid=5s ipv6=off;
+      set $nyx_ui_v3_upstream "http://nyx_ui_v3:7654";
+
+      limit_req zone=general burst=30 nodelay;
+      limit_req_status 429;
+
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-NginX-Proxy true;
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+      proxy_pass $nyx_ui_v3_upstream/index.html;
+      proxy_redirect off;
+    }
+
+#========= WEB SITE
+    location / {
+
+      resolver 127.0.0.11 valid=5s ipv6=off;
+      # La console de production : le build Vue 3, servi a la racine.
+      set $nyx_ui_upstream "http://nyx_ui_v3:7654";
+
+      limit_req zone=general burst=30 nodelay;
+      limit_req_status 429;
+
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-NginX-Proxy true;
+
+      proxy_http_version 1.1;
+      proxy_set_header Connection "";
+
+      # Increase timeouts for service restarts
+      proxy_connect_timeout 10s;
+      proxy_send_timeout 60s;
+      proxy_read_timeout 60s;
+      
+      # Retry on connection errors
+      proxy_next_upstream error timeout http_502 http_503 http_504;
+      proxy_next_upstream_tries 3;
+      proxy_next_upstream_timeout 10s;
+
+      proxy_pass $nyx_ui_upstream;
+      proxy_redirect off;
+      
+      # Handle errors gracefully
+      error_page 502 503 504 /maintenance.html;
+    }
+    
+    location = /maintenance.html {
+      internal;
+      root /etc/nginx/conf.d;
+    }
+
+#========= JUPYLAB
+
+    location /jupylab/ {
+        
+         proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-NginX-Proxy true;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+
+	         resolver 127.0.0.11 valid=5s ipv6=off;
+	      access_by_lua_block{
+
+              local redis = require "resty.redis"
+              local red = redis:new()
+              red:set_timeout(1000) -- 1 sec
+
+              local ok, err = red:connect("redis", 6379)
+              if not ok then
+                 ngx.exit(ngx.HTTP_FORBIDDEN)
+                 return
+              end
+
+              tok=ngx.var.cookie_nyx_kibana
+              if not tok then
+                 ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                 return
+              end
+
+              rediskey="nyx_kibana_"..tok
+              local res, err = red:get(rediskey)
+              if not res then
+                 ngx.exit(ngx.HTTP_CONFLICT)
+                 return
+              end
+
+              if res == ngx.null then
+                 ngx.exit(ngx.HTTP_NOT_ALLOWED)
+                 return
+              end
+
+           }
+        # Preserve client/request info
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        # Required for Jupyter websocket connections
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        # Good defaults for notebooks/kernels
+        proxy_read_timeout 86400;
+        proxy_send_timeout 86400;
+        proxy_buffering off;
+        proxy_pass $jupylab_upstream;
+    }
+
+#========= JUPYTER
+
+
+    location /nyx_ui_websocket/ {
+            rewrite ^/nyx_ui_websocket/(.*)$ /$1 break;
+            proxy_set_header           X-Real-IP   $remote_addr;
+            proxy_set_header           X-Forwarded-For  $proxy_add_x_forwarded_for;
+            proxy_set_header           X-Forwarded-Proto  $scheme;
+            proxy_set_header           X-Forwarded-Server  $host;
+            proxy_set_header           X-Forwarded-Host  $host;
+            proxy_set_header           Host  $host;
+
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "upgrade";
+
+            proxy_pass $nyx_ws_upstream;
+            proxy_redirect off;
+    }
+
+    #========= NODE RED
+
+    location ^~ /nodered/ui/socket.io/
+    {
+            proxy_set_header           X-Real-IP   $remote_addr;
+            proxy_set_header           X-Forwarded-For  $proxy_add_x_forwarded_for;
+            proxy_set_header           X-Forwarded-Proto  $scheme;
+            proxy_set_header           X-Forwarded-Server  $host;
+            proxy_set_header           X-Forwarded-Host  $host;
+            proxy_set_header           Host  $host;
+
+            proxy_hide_header 'Access-Control-Allow-Origin';
+
+
+            if ($request_method = 'OPTIONS' ) {
+                # if request method is options we immediately return with 200 OK.
+                return 200;
+            }
+
+          proxy_http_version 1.1;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection "upgrade";
+
+	  #          auth_basic "Restricted"; #For Basic Auth
+	  #auth_basic_user_file /etc/nginx/conf.d/.htpasswd; #For Basic Auth
+          proxy_pass $nodered_upstream;
+          proxy_redirect off;
+    }
+
+#========= REDIS COMMANDER
+
+    location /rediscom/ {
+      resolver 127.0.0.11 valid=5s ipv6=off;
+      set $rediscom_upstream "http://redis_commander:8081";
+
+      access_by_lua_block{
+        local redis = require "resty.redis"
+        local red = redis:new()
+        red:set_timeout(1000) -- 1 sec
+
+        local ok, err = red:connect("redis", 6379)
+        if not ok then
+           ngx.exit(ngx.HTTP_FORBIDDEN)
+           return
+        end
+
+        tok=ngx.var.cookie_nyx_kibananyx
+        if not tok then
+           ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+           return
+        end
+
+        rediskey="nyx_tok_"..tok
+        local res, err = red:get(rediskey)
+        if not res then
+           ngx.exit(ngx.HTTP_CONFLICT)
+           return
+        end
+
+        if res == ngx.null then
+           ngx.exit(ngx.HTTP_NOT_ALLOWED)
+           return
+        end
+      }
+
+      proxy_set_header Host $http_host;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+      proxy_set_header X-Forwarded-Proto $scheme;
+
+      proxy_http_version 1.1;
+      proxy_set_header Upgrade $http_upgrade;
+      proxy_set_header Connection $connection_upgrade;
+
+      proxy_pass $rediscom_upstream;
+      proxy_redirect off;
+    }
+
+    location   /nodered/ {
+            proxy_set_header           X-Real-IP   $remote_addr;
+            proxy_set_header           X-Forwarded-For  $proxy_add_x_forwarded_for;
+            proxy_set_header           X-Forwarded-Proto  $scheme;
+            proxy_set_header           X-Forwarded-Server  $host;
+            proxy_set_header           X-Forwarded-Host  $host;
+            proxy_set_header           Host  $host;
+
+            proxy_hide_header 'Access-Control-Allow-Origin';
+
+            if ($request_method = 'OPTIONS' ) {
+                # if request method is options we immediately return with 200 OK.
+                return 200;
+            }
+
+          proxy_http_version 1.1;
+          proxy_set_header Upgrade $http_upgrade;
+          proxy_set_header Connection "upgrade";
+
+#          auth_basic "Restricted"; #For Basic Auth
+#          auth_basic_user_file /etc/nginx/conf.d/.htpasswd; #For Basic Auth
+           resolver 127.0.0.11 valid=5s ipv6=off;
+           access_by_lua_block{
+
+              local redis = require "resty.redis"
+              local red = redis:new()
+              red:set_timeout(1000) -- 1 sec
+
+              local ok, err = red:connect("redis", 6379)
+              if not ok then
+                 ngx.exit(ngx.HTTP_FORBIDDEN)
+                 return
+              end
+
+              tok=ngx.var.cookie_nyx_kibananyx
+              if not tok then
+                 ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
+                 return
+              end
+
+              rediskey="nyx_nodered_"..tok
+              local res, err = red:get(rediskey)
+              if not res then
+                 ngx.exit(ngx.HTTP_CONFLICT)
+                 return
+              end
+
+              if res == ngx.null then
+                 ngx.exit(ngx.HTTP_NOT_ALLOWED)
+                 return
+              end
+
+           }
+
+          proxy_pass $nodered_upstream;
+          proxy_redirect off;
+    }
+
+#========= KAOTO (Apache Camel visual designer)
+# Session-gated: any account holding the `kaoto` privilege (or admin) reaches
+# the designer. Kaoto has no backend of its own, so this block is the only
+# control in front of it; the cookie read is the console session token.
+
+    location = /kaoto {
+      return 301 /kaoto/;
+    }
+
+    # Catalogue Camel demande par Kaoto en chemin absolu (/camel-catalog/index.json) : il est
+    # servi par le conteneur kaoto_files, meme garde que le reste.
+    location ^~ /camel-catalog/ {
+      include /etc/nginx/conf.d/snippets/kaoto_guard.conf;
+      proxy_pass http://kaoto_files:8099;
+    }
+
+    #========= KAOTO FILES (liste des workers, lecture/ecriture des routes YAML)
+
+    location ^~ /kaoto/files/ {
+      include /etc/nginx/conf.d/snippets/kaoto_guard.conf;
+
+      proxy_set_header Host $host;
+      proxy_set_header X-Real-IP $remote_addr;
+      proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+
+      # le prefixe public est retire : le service sert / et /api/...
+      proxy_pass http://kaoto_files:8099/;
+      proxy_redirect off;
+
+      limit_except GET POST PUT HEAD OPTIONS {
+        deny all;
+      }
+    }
+
+    location /kaoto/ {
+      rewrite ^/kaoto/(.*)$ /$1 break;
+
+      proxy_set_header           X-Real-IP   $remote_addr;
+      proxy_set_header           X-Forwarded-For  $proxy_add_x_forwarded_for;
+      proxy_set_header           X-Forwarded-Proto  $scheme;
+      proxy_set_header           Host  $host;
+
+      resolver 127.0.0.11 valid=5s ipv6=off;
+      include /etc/nginx/conf.d/snippets/kaoto_guard.conf;
+
+      proxy_pass $kaoto_upstream;
+      proxy_redirect off;
+
+      limit_except GET POST HEAD OPTIONS {
+        deny all;
+      }
+    }
+}

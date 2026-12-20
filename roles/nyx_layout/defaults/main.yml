@@ -1,0 +1,53 @@
+---
+# Directories created under nyx_base_dir. Everything the stack bind-mounts is
+# in this list, so a fresh host needs nothing copied by hand.
+nyx_layout_dirs:
+  # compose + configuration
+  - "{{ nyx_compose_dir }}"
+  - "{{ nyx_config_dir }}"
+  - "{{ nyx_config_dir }}/nyx"
+  # nginx + certificates staging
+  - "{{ nyx_base_dir }}/nginx"
+  - "{{ nyx_base_dir }}/nginx/snippets"
+  # logs
+  - "{{ nyx_base_dir }}/logs"
+  - "{{ nyx_base_dir }}/logs/nginx"
+  - "{{ nyx_base_dir }}/logs/restapi"
+  - "{{ nyx_base_dir }}/logs/resthelper"
+  - "{{ nyx_base_dir }}/logs/reportrunner"
+  - "{{ nyx_base_dir }}/logs/reportscheduler"
+  - "{{ nyx_base_dir }}/logs/lambdas/runner1"
+  - "{{ nyx_base_dir }}/logs/monitor_docker"
+  - "{{ nyx_base_dir }}/logs/jaspercreator"
+  - "{{ nyx_base_dir }}/logs/camels/camel1"
+  - "{{ nyx_base_dir }}/logs/camels/camel2"
+  # camel workers (context + routes written by Kaoto)
+  - "{{ nyx_base_dir }}/camels/camelworker1/routes"
+  - "{{ nyx_base_dir }}/camels/camelworker2/routes"
+  # reports / notebooks / jasper
+  - "{{ nyx_base_dir }}/jasper/jasperdef"
+  - "{{ nyx_base_dir }}/notebooks/lambdas/runner_1"
+  - "{{ nyx_base_dir }}/notebooks/reports"
+  - "{{ nyx_base_dir }}/reportrunner/generatedreports"
+  # Grafana
+  - "{{ nyx_base_dir }}/grafana"
+  - "{{ nyx_base_dir }}/grafananyx"
+  - "{{ nyx_base_dir }}/grafananyx-plugins"
+  - "{{ nyx_base_dir }}/grafana-shared/provisioning/datasources"
+  - "{{ nyx_base_dir }}/grafana-shared/provisioning/dashboards"
+  - "{{ nyx_base_dir }}/grafana-shared/dashboards"
+  # data stores
+  - "{{ nyx_base_dir }}/activemq"
+  - "{{ nyx_base_dir }}/postgres18"
+  - "{{ nyx_base_dir }}/nodered"
+  - "{{ nyx_base_dir }}/ilm"
+  # metrics
+  - "{{ nyx_base_dir }}/node_exporter_textfile"
+  # optional modules
+  - "{{ nyx_base_dir }}/ssh-attacks/state"
+  - "{{ nyx_base_dir }}/ssh-attacks/geolite2"
+
+# One data + one config directory per Elasticsearch node, named after the node.
+nyx_layout_es_dirs: >-
+  {{ nyx_es_nodes | map(attribute='name') | list
+     | product(['', '-config']) | map('join') | list | map('regex_replace', '^', nyx_base_dir ~ '/') | list }}

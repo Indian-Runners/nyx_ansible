@@ -1,0 +1,27 @@
+---
+# Full bring-up of a bare Ubuntu host: host prep → directory tree → TLS →
+# secrets → compose + config files + containers → application seeding → checks.
+#
+#   ansible-playbook playbooks/site.yml -i inventory/prod.yml --check --diff
+#   ansible-playbook playbooks/site.yml -i inventory/prod.yml --ask-vault-pass
+#   ansible-playbook playbooks/site.yml --tags containers      (compose + config only)
+#   ansible-playbook playbooks/site.yml --tags apps            (seeding only)
+- name: Provision the NYX platform
+  hosts: nyx
+  become: true
+  gather_facts: true
+  roles:
+    - role: host
+      tags: [host]
+    - role: nyx_layout
+      tags: [layout]
+    - role: tls
+      tags: [tls]
+    - role: nyx_secrets
+      tags: [secrets, always]
+    - role: nyx_compose
+      tags: [config, containers]
+    - role: nyx_apps
+      tags: [apps]
+    - role: nyx_verify
+      tags: [verify]

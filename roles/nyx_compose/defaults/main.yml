@@ -1,0 +1,51 @@
+---
+# The environment files rendered into {{ nyx_config_dir }}. Every file listed
+# here is mounted by the compose template as ./config/<dest>.
+nyx_env_files:
+  - { src: config/amqc.env.j2, dest: amqc.env }
+  - { src: config/kibananyx.env.j2, dest: kibananyx.env }
+  - { src: config/grafana.env.j2, dest: grafana.env }
+  - { src: config/grafananyx.env.j2, dest: grafananyx.env }
+  - { src: config/nodered.env.j2, dest: nodered.env }
+  - { src: config/jupylab.env.j2, dest: jupylab.env }
+  - { src: config/postgres.env.j2, dest: postgres.env }
+  - { src: config/monitor_docker.env.j2, dest: monitor_docker.env }
+  - { src: config/nyx/restapi.env.j2, dest: nyx/restapi.env }
+  - { src: config/nyx/resthelper.env.j2, dest: nyx/resthelper.env }
+  - { src: config/nyx/lambda_1.env.j2, dest: nyx/lambda_1.env }
+  - { src: config/nyx/reportrunner_1.env.j2, dest: nyx/reportrunner_1.env }
+  - { src: config/nyx/scheduler.env.j2, dest: nyx/scheduler.env }
+  - { src: config/nyx/ws_server.env.j2, dest: nyx/ws_server.env }
+  - { src: config/nyx/jaspercreator.env.j2, dest: nyx/jaspercreator.env }
+  - { src: config/nyx/matrix.env.j2, dest: nyx/matrix.env }
+
+# Static files copied into the instance tree. `once: true` means the file is
+# only written when absent, so a live edit (Kaoto routes, Node-RED flows)
+# survives the next playbook run.
+nyx_static_files:
+  - { src: nginx/snippets/kaoto_guard.conf, dest: "{{ nyx_base_dir }}/nginx/snippets/kaoto_guard.conf", mode: "0644" }
+  - { src: ilm/bootstrap.sh, dest: "{{ nyx_base_dir }}/ilm/bootstrap.sh", mode: "0755" }
+  - { src: camels/camelworker1/camel-context.xml, dest: "{{ nyx_base_dir }}/camels/camelworker1/camel-context.xml", mode: "0644" }
+  - { src: camels/camelworker2/camel-context.xml, dest: "{{ nyx_base_dir }}/camels/camelworker2/camel-context.xml", mode: "0644" }
+  - { src: camels/camelworker2/routes/camelworker2.camel.yaml, dest: "{{ nyx_base_dir }}/camels/camelworker2/routes/camelworker2.camel.yaml", mode: "0644", once: true }
+  - { src: alertmanager.yml, dest: "{{ nyx_base_dir }}/alertmanager.yml", mode: "0644" }
+  - { src: prometheus-rules.yml, dest: "{{ nyx_base_dir }}/prometheus-rules.yml", mode: "0644" }
+  - { src: matrix-bridge/bridge.py, dest: "{{ nyx_base_dir }}/matrix-bridge/bridge.py", mode: "0644" }
+  - { src: nodered/package.json, dest: "{{ nyx_base_dir }}/nodered/package.json", mode: "0644", once: true }
+  - { src: nodered/settings.js, dest: "{{ nyx_base_dir }}/nodered/settings.js", mode: "0644", once: true }
+  - { src: grafana-dashboards/nyx-platform.json, dest: "{{ nyx_base_dir }}/grafana-shared/dashboards/nyx-platform.json", mode: "0644" }
+  - { src: slm/daily-snapshots.json, dest: "{{ nyx_base_dir }}/slm/daily-snapshots.json", mode: "0644" }
+  - { src: scripts/check_slm.sh, dest: "{{ nyx_base_dir }}/scripts/check_slm.sh", mode: "0755" }
+  - { src: scripts/purge_generatedreports.sh, dest: "{{ nyx_base_dir }}/scripts/purge_generatedreports.sh", mode: "0755" }
+  - { src: scripts/purge_reportlog.sh, dest: "{{ nyx_base_dir }}/scripts/purge_reportlog.sh", mode: "0755" }
+  - { src: scripts/purge_tech_logs.sh, dest: "{{ nyx_base_dir }}/scripts/purge_tech_logs.sh", mode: "0755" }
+
+# Extra Prometheus node-exporter targets (e.g. a second host scraping the same Prometheus)
+nyx_prometheus_extra_node_targets: []
+
+# ILM retention for nyx_apicalls-* and nyx_authfail-* (days)
+nyx_retention_days: 7
+
+# The nginx container entrypoint (openresty image)
+nyx_nginx_bin: /usr/local/openresty/bin/openresty
+nyx_nginx_container: "{{ nyx_stack_project }}-nginx-1"

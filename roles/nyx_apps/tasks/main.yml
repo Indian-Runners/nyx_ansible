@@ -1,0 +1,255 @@
+---
+# ── 1. Elasticsearch must answer before anything is seeded ───────────────────
+- name: Wait for Elasticsearch to answer
+  ansible.builtin.command:
+    argv: >-
+      [docker, run, --rm, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
+       -sS, "{{ nyx_es_url }}/_cluster/health"]
+  register: nyx_es_health
+  until: >-
+    nyx_es_health.rc == 0
+    and (nyx_es_health.stdout | from_json).status in ['green', 'yellow']
+  retries: "{{ nyx_es_wait_retries }}"
+  delay: "{{ nyx_es_wait_delay }}"
+  changed_when: false
+
+- name: Show the cluster health
+  ansible.builtin.debug:
+    msg: "Elasticsearch: {{ (nyx_es_health.stdout | from_json).cluster_name }} is {{ (nyx_es_health.stdout | from_json).status }}"
+
+# ── 2. Index lifecycle: the idempotent bootstrap one-shot ────────────────────
+- name: Apply the ILM policies (nyx_apicalls-*, nyx_authfail-*)
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ nyx_stack_project }}"
+      - -f
+      - "{{ nyx_compose_file }}"
+      - run
+      - --rm
+      - --no-deps
+      - ilm_bootstrap
+  changed_when: false
+
+# ── 3. Core indices ──────────────────────────────────────────────────────────
+- name: Probe the core indices
+  ansible.builtin.command:
+    argv: >-
+      [docker, run, --rm, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
+       -sS, -o, /dev/null, -w, "%{http_code}", -I, "{{ nyx_es_url }}/{{ item }}"]
+  loop: "{{ nyx_core_indices }}"
+  register: nyx_index_probe
+  changed_when: false
+  failed_when: false
+
+- name: Create the missing core indices
+  ansible.builtin.command:
+    argv: >-
+      [docker, run, --rm, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
+       -sS, -X, PUT, -o, /dev/null, -w, "%{http_code}", "{{ nyx_es_url }}/{{ item.item }}"]
+  loop: "{{ nyx_index_probe.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stdout | trim == '404'
+  changed_when: true
+
+# ── 4. The first administrator: closed until its owner chooses a password ────
+- name: Check the administrator account
+  ansible.builtin.command:
+    argv: >-
+      [docker, run, --rm, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
+       -sS, -o, /dev/null, -w, "%{http_code}", -I,
+       "{{ nyx_es_url }}/nyx_user/_doc/{{ nyx_admin.login }}"]
+  register: nyx_admin_probe
+  changed_when: false
+  failed_when: false
+
+- name: Create the administrator account (no password, mustResetPassword)
+  ansible.builtin.command:
+    argv: >-
+      [docker, run, --rm, -i, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
+       -sS, -X, PUT, -H, "Content-Type: application/json", --data-binary, "@-",
+       "{{ nyx_es_url }}/nyx_user/_doc/{{ nyx_admin.login }}"]
+    stdin: "{{ lookup('ansible.builtin.template', 'seed/admin-user.json.j2') }}"
+  when: nyx_admin_probe.stdout | trim == '404'
+  changed_when: true
+
+# ── 5. Configuration bundle (screens, index rules, privileges, translations) ─
+- name: Check the configuration bundle on the controller
+  ansible.builtin.stat:
+    path: "{{ nyx_config_bundle }}"
+  delegate_to: localhost
+  become: false
+  register: nyx_bundle_stat
+  when: nyx_config_bundle | length > 0
+
+- name: Fail when the bundle path does not exist
+  ansible.builtin.assert:
+    that: nyx_bundle_stat.stat.exists
+    fail_msg: "nyx_config_bundle={{ nyx_config_bundle }} not found on the controller"
+  when: nyx_config_bundle | length > 0
+
+- name: Import the configuration bundle through the validated API
+  when: nyx_config_bundle | length > 0
+  block:
+    - name: Generate a one-off admin session token
+      ansible.builtin.set_fact:
+        nyx_bundle_token: "{{ lookup('ansible.builtin.password', '/dev/null length=32 chars=hexdigits') }}"
+      no_log: true
+
+    - name: Mint the session in Redis (nyx_tok_<token>, 10 min)
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -p
+          - "{{ nyx_stack_project }}"
+          - -f
+          - "{{ nyx_compose_file }}"
+          - exec
+          - -T
+          - redis
+          - redis-cli
+          - SET
+          - "nyx_tok_{{ nyx_bundle_token }}"
+          - '{"login":"ansible-bundle","privileges":["admin"],"mustResetPassword":false}'
+          - EX
+          - "600"
+      changed_when: false
+      no_log: true
+
+    - name: Wait for the REST API to accept the token
+      ansible.builtin.command:
+        argv: >-
+          [docker, run, --rm, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
+           -sS, "{{ nyx_api_url }}/api/v1/config/export?indices=nyx_privilege",
+           -H, "Authorization: Bearer {{ nyx_bundle_token }}"]
+      register: nyx_api_probe
+      until: >-
+        nyx_api_probe.rc == 0
+        and (nyx_api_probe.stdout | default('') | trim | length) > 0
+        and (nyx_api_probe.stdout | from_json).error == ''
+      retries: "{{ nyx_api_wait_retries }}"
+      delay: "{{ nyx_api_wait_delay }}"
+      changed_when: false
+      no_log: true
+
+    - name: Plan the bundle import (dry run)
+      ansible.builtin.command:
+        argv: >-
+          [docker, run, --rm, -i, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
+           -sS, -X, POST, -H, "Content-Type: application/json",
+           -H, "Authorization: Bearer {{ nyx_bundle_token }}", --data-binary, "@-",
+           "{{ nyx_api_url }}/api/v1/config/import"]
+        stdin: "{{ lookup('ansible.builtin.file', nyx_config_bundle) }}"
+      register: nyx_bundle_plan
+      changed_when: false
+      no_log: true
+
+    - name: Show the import plan
+      ansible.builtin.debug:
+        msg: "{{ nyx_bundle_plan.stdout | from_json | to_nice_json }}"
+
+    - name: Apply the bundle
+      ansible.builtin.command:
+        argv: >-
+          [docker, run, --rm, -i, --network, "{{ nyx_docker_network }}", "{{ nyx_curl_image }}",
+           -sS, -X, POST, -H, "Content-Type: application/json",
+           -H, "Authorization: Bearer {{ nyx_bundle_token }}", --data-binary, "@-",
+           "{{ nyx_api_url }}/api/v1/config/import?apply=1"]
+        stdin: "{{ lookup('ansible.builtin.file', nyx_config_bundle) }}"
+      register: nyx_bundle_apply
+      changed_when: true
+      no_log: true
+
+    - name: Show what the import applied
+      ansible.builtin.debug:
+        msg: "{{ nyx_bundle_apply.stdout | from_json | to_nice_json }}"
+
+  always:
+    - name: Remove the one-off admin session from Redis
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -p
+          - "{{ nyx_stack_project }}"
+          - -f
+          - "{{ nyx_compose_file }}"
+          - exec
+          - -T
+          - redis
+          - redis-cli
+          - DEL
+          - "nyx_tok_{{ nyx_bundle_token }}"
+      changed_when: false
+      failed_when: false
+      when: nyx_bundle_token is defined
+      no_log: true
+
+# ── 6. PostgreSQL: extra databases for the SQL-backed apps ───────────────────
+- name: Wait for PostgreSQL to accept connections
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ nyx_stack_project }}"
+      - -f
+      - "{{ nyx_compose_file }}"
+      - exec
+      - -T
+      - postgres
+      - pg_isready
+      - -U
+      - "{{ nyx_env.pg_login }}"
+  register: nyx_pg_ready
+  until: nyx_pg_ready.rc == 0
+  retries: "{{ nyx_pg_wait_retries }}"
+  delay: "{{ nyx_pg_wait_delay }}"
+  changed_when: false
+
+- name: Create the extra SQL databases
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ nyx_stack_project }}"
+      - -f
+      - "{{ nyx_compose_file }}"
+      - exec
+      - -T
+      - postgres
+      - psql
+      - -U
+      - "{{ nyx_env.pg_login }}"
+      - -tAc
+      - "SELECT 1 FROM pg_database WHERE datname='{{ item }}'"
+  loop: "{{ nyx_pg_databases }}"
+  register: nyx_pg_probe
+  changed_when: false
+
+- name: Create the databases that are missing
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ nyx_stack_project }}"
+      - -f
+      - "{{ nyx_compose_file }}"
+      - exec
+      - -T
+      - postgres
+      - createdb
+      - -U
+      - "{{ nyx_env.pg_login }}"
+      - "{{ item.item }}"
+  loop: "{{ nyx_pg_probe.results }}"
+  loop_control:
+    label: "{{ item.item }}"
+  when: item.stdout | trim != '1'
+  changed_when: true

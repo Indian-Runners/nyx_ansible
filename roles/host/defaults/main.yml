@@ -1,0 +1,20 @@
+---
+nyx_host_packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - openssl
+  - rsync
+  - python3-docker
+  - ufw
+nyx_docker_packages:
+  - docker-ce
+  - docker-ce-cli
+  - containerd.io
+  - docker-compose-plugin
+  - docker-buildx-plugin
+nyx_sysctl:
+  vm.max_map_count: 262144
+  vm.swappiness: 1
+  fs.file-max: 1048576
+  net.core.somaxconn: 1024

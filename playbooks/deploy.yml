@@ -1,0 +1,20 @@
+---
+# Bump image tags in group_vars/all.yml (or host_vars/<host>.yml), then:
+#
+#   ansible-playbook playbooks/deploy.yml -i inventory/prod.yml --check --diff
+#   ansible-playbook playbooks/deploy.yml -i inventory/prod.yml --ask-vault-pass
+#
+# compose recreates only the services whose image or configuration changed.
+- name: Deploy the configured image tags
+  hosts: nyx
+  become: true
+  gather_facts: false
+  roles:
+    - role: nyx_layout
+      tags: [layout]
+    - role: nyx_secrets
+      tags: [secrets]
+    - role: nyx_compose
+      tags: [config, containers]
+    - role: nyx_verify
+      tags: [verify]

@@ -1,0 +1,24 @@
+---
+# Secrets are read in this order:
+#   1. vault_<name> — a variable from the ansible-vault encrypted group_vars/vault.yml
+#   2. the host store {{ nyx_secret_file }} (0600, root), generated once by this role
+#   3. '' for the keys that only make sense when the operator supplies them
+nyx_secret_file: "{{ nyx_base_dir }}/.nyx-secrets.yml"
+
+# Keys generated randomly on first run and then reused forever — rotating one
+# on an existing host locks every service out of that credential.
+nyx_generated_secret_names:
+  - amqc_password
+  - pg_password
+  - jupyter_token
+
+# Keys that have no generated default: empty unless the vault supplies them.
+nyx_optional_secret_names:
+  - smtp_password
+  - grafana_smtp_password
+  - grafana_api_key
+  - matrix_token
+  - s3_access_key
+  - s3_secret_key
+  - github_client_secret
+  - entra_client_secret

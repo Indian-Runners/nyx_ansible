@@ -1,0 +1,13 @@
+collections/
+*.retry
+*.pyc
+__pycache__/
+.venv/
+*.vault_pass
+vault_pass*
+group_vars/vault.yml
+.nyx-secrets.yml
+*.pem
+*.key
+inventory/*.local.yml
+host_vars/*.local.yml

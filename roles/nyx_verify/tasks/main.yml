@@ -1,0 +1,76 @@
+---
+- name: List the services running in the compose project
+  ansible.builtin.command:
+    argv:
+      - docker
+      - compose
+      - -p
+      - "{{ nyx_stack_project }}"
+      - -f
+      - "{{ nyx_verify_compose_file }}"
+      - ps
+      - --status
+      - running
+      - --services
+  register: nyx_verify_running
+  changed_when: false
+
+- name: The mandatory services are running
+  ansible.builtin.assert:
+    that: item in nyx_verify_running.stdout_lines
+    fail_msg: "service {{ item }} is not running (running: {{ nyx_verify_running.stdout_lines | join(', ') }})"
+    quiet: true
+  loop: "{{ nyx_verify_required_services }}"
+  when: nyx_modules[item] | default(true)
+
+- name: Enough containers are running
+  ansible.builtin.assert:
+    that: nyx_verify_running.stdout_lines | length >= nyx_verify_min_containers
+    fail_msg: >-
+      only {{ nyx_verify_running.stdout_lines | length }} services are running,
+      expected at least {{ nyx_verify_min_containers }}
+    quiet: true
+
+- name: Elasticsearch health
+  ansible.builtin.command:
+    argv: >-
+      [docker, run, --rm, --network, "{{ nyx_verify_docker_network }}", "{{ nyx_verify_curl_image }}",
+       -sS, "{{ nyx_verify_es_url }}/_cluster/health"]
+  register: nyx_verify_es
+  changed_when: false
+
+- name: The cluster is not red
+  ansible.builtin.assert:
+    that: (nyx_verify_es.stdout | from_json).status in ['green', 'yellow']
+    fail_msg: "Elasticsearch cluster status is {{ (nyx_verify_es.stdout | from_json).status }}"
+    quiet: true
+
+- name: The console answers over HTTPS
+  when: nyx_tls_mode != 'none'
+  block:
+    - name: GET / on the proxy
+      ansible.builtin.uri:
+        url: "{{ nyx_verify_probe_url }}/"
+        validate_certs: false
+        status_code: 200
+        return_content: false
+        timeout: 20
+      register: nyx_verify_console
+
+    - name: GET /api/v1/config on the proxy
+      ansible.builtin.uri:
+        url: "{{ nyx_verify_probe_url }}/api/v1/config"
+        validate_certs: false
+        status_code: 200
+        return_content: true
+        timeout: 20
+      register: nyx_verify_config
+
+- name: Report the platform version
+  ansible.builtin.debug:
+    msg: >-
+      {{ 'stack up: ' ~ (nyx_verify_running.stdout_lines | length) ~ ' services running; '
+         ~ 'Elasticsearch ' ~ (nyx_verify_es.stdout | from_json).status }}
+      {% if nyx_tls_mode != 'none' %}
+      {{ '; /api/v1/config -> ' ~ (nyx_verify_config.content | default('n/a')) }}
+      {% endif %}

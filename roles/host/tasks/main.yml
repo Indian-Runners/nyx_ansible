@@ -1,0 +1,117 @@
+---
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ nyx_host_packages }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create the apt keyring directory
+  ansible.builtin.file:
+    path: /etc/apt/keyrings
+    state: directory
+    mode: "0755"
+
+- name: Fetch the Docker signing key
+  ansible.builtin.get_url:
+    url: https://download.docker.com/linux/ubuntu/gpg
+    dest: /etc/apt/keyrings/docker.asc
+    mode: "0644"
+
+- name: Add the Docker apt repository
+  ansible.builtin.deb822_repository:
+    name: docker
+    types: [deb]
+    uris: https://download.docker.com/linux/ubuntu
+    suites: ["{{ ansible_distribution_release }}"]
+    components: [stable]
+    architectures: ["{{ 'amd64' if ansible_architecture == 'x86_64' else 'arm64' }}"]
+    signed_by: /etc/apt/keyrings/docker.asc
+    state: present
+
+- name: Install Docker Engine and the compose plugin
+  ansible.builtin.apt:
+    name: "{{ nyx_docker_packages }}"
+    state: present
+    update_cache: true
+
+- name: Enable and start Docker
+  ansible.builtin.systemd_service:
+    name: docker
+    enabled: true
+    state: started
+
+- name: Add the operator to the docker group
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ nyx_docker_users }}"
+  when: nyx_docker_users | length > 0
+
+- name: Set the timezone
+  community.general.timezone:
+    name: "{{ nyx_timezone }}"
+
+- name: Apply the kernel parameters Elasticsearch needs
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/99-nyx.conf
+    sysctl_set: true
+    state: present
+    reload: true
+  loop: "{{ nyx_sysctl | dict2items }}"
+
+- name: Check the swap file
+  ansible.builtin.stat:
+    path: /swapfile
+  register: nyx_swapfile_stat
+  when: nyx_manage_swap | bool
+
+- name: Create the swap file
+  ansible.builtin.command:
+    argv: [fallocate, -l, "{{ nyx_swap_size_mb }}M", /swapfile]
+    creates: /swapfile
+  when:
+    - nyx_manage_swap | bool
+    - not nyx_swapfile_stat.stat.exists
+
+- name: Secure and enable the swap file
+  ansible.builtin.shell: |
+    set -eu
+    chmod 600 /swapfile
+    mkswap /swapfile >/dev/null
+    swapon /swapfile
+    grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
+    exit 0
+  args:
+    creates: /etc/.nyx-swap-enabled
+  when:
+    - nyx_manage_swap | bool
+    - not nyx_swapfile_stat.stat.exists
+
+- name: Mark the swap as enabled
+  ansible.builtin.file:
+    path: /etc/.nyx-swap-enabled
+    state: touch
+    mode: "0644"
+  when:
+    - nyx_manage_swap | bool
+    - not nyx_swapfile_stat.stat.exists
+
+- name: Allow SSH and HTTPS through the firewall
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: >-
+    {{ ['OpenSSH', '80', nyx_https_port | string] + (nyx_ufw_extra_ports | map('string') | list) }}
+  when: nyx_manage_ufw | bool
+
+- name: Enable the firewall by default, deny incoming
+  community.general.ufw:
+    state: enabled
+    policy: deny
+    direction: incoming
+  when: nyx_manage_ufw | bool

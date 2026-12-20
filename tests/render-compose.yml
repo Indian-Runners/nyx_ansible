@@ -1,0 +1,89 @@
+---
+# Renders the compose template and every env file with representative
+# parameters, then validates the result with `docker compose config -q`.
+# Needs no docker daemon and no root: it is the check to run before pushing.
+#
+#   ansible-playbook tests/render-compose.yml
+- name: Render the compose file and validate it
+  hosts: localhost
+  connection: local
+  gather_facts: false
+  vars_files:
+    - ../group_vars/all.yml
+    - ../roles/nyx_compose/defaults/main.yml
+  vars:
+    nyx_stack_project: nyx
+    nyx_sec:
+      amqc_password: render-only
+      pg_password: render-only
+      jupyter_token: render-only
+      smtp_password: ""
+      grafana_smtp_password: ""
+      grafana_api_key: ""
+      matrix_token: ""
+      s3_access_key: ""
+      s3_secret_key: ""
+      github_client_secret: ""
+      entra_client_secret: ""
+    nyx_tls_archive_dir: /etc/letsencrypt/archive/example.org
+    nyx_tls_live_dir: /etc/letsencrypt/live/example.org
+    nyx_tls_cert_file: fullchain1.pem
+    nyx_tls_key_file: privkey1.pem
+    nyx_es_nodes:
+      - { name: elasticsearch, hostname: SingleNode, node_name: MainNode, roles: '["master"]', heap: 2g, memory: 6G }
+      - { name: elasticsearch2, hostname: SingleNode, node_name: DataNode1, roles: '["data", "ingest"]', heap: 4g, memory: 6G }
+  tasks:
+    - name: Point the render at a writable directory (vars_files outrank play vars)
+      ansible.builtin.set_fact:
+        nyx_render_dir: "{{ lookup('env', 'TMPDIR') | default('/tmp', true) }}/nyx-compose-render"
+        nyx_compose_dir: "{{ lookup('env', 'TMPDIR') | default('/tmp', true) }}/nyx-compose-render"
+        nyx_config_dir: "{{ lookup('env', 'TMPDIR') | default('/tmp', true) }}/nyx-compose-render/config"
+
+    - name: Reset the render directory
+      ansible.builtin.file:
+        path: "{{ nyx_render_dir }}"
+        state: "{{ item }}"
+      loop: [absent, directory]
+
+    - name: Create the config sub-directory
+      ansible.builtin.file:
+        path: "{{ nyx_config_dir }}/nyx"
+        state: directory
+
+    - name: Render the compose file
+      ansible.builtin.template:
+        src: ../roles/nyx_compose/templates/docker-compose.yml.j2
+        dest: "{{ nyx_render_dir }}/docker-compose.yml"
+        mode: "0640"
+
+    - name: Render the environment files
+      ansible.builtin.template:
+        src: "../roles/nyx_compose/templates/{{ item.src }}"
+        dest: "{{ nyx_config_dir }}/{{ item.dest }}"
+        mode: "0600"
+      loop: "{{ nyx_env_files }}"
+
+    - name: Render the nginx and Prometheus templates (syntax only)
+      ansible.builtin.template:
+        src: "../roles/nyx_compose/templates/{{ item }}"
+        dest: "{{ nyx_render_dir }}/{{ item | replace('/', '_') | regex_replace('\\.j2$', '') }}"
+      loop:
+        - nginx/default.conf.j2
+        - prometheus.yml.j2
+        - grafana/datasources/prometheus.yml.j2
+        - grafana/dashboards/dashboards.yml.j2
+
+    - name: Validate the rendered compose file
+      ansible.builtin.command:
+        argv: [docker, compose, -f, "{{ nyx_render_dir }}/docker-compose.yml", "-p", nyx, config, "--quiet"]
+      changed_when: false
+
+    - name: Count the services in the render
+      ansible.builtin.command:
+        argv: [docker, compose, -f, "{{ nyx_render_dir }}/docker-compose.yml", "-p", nyx, config, "--services"]
+      register: nyx_render_services
+      changed_when: false
+
+    - name: Show the service list
+      ansible.builtin.debug:
+        msg: "{{ nyx_render_services.stdout_lines | length }} services rendered: {{ nyx_render_services.stdout_lines | join(', ') }}"

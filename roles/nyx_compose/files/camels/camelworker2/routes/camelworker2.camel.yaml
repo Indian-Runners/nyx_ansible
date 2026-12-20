@@ -1,0 +1,17 @@
+# camelworker2 - equivalent YAML de camels/camelworker2/camel-context.xml (notation canonique).
+# Une seule route : le life-sign du module, publie toutes les 10 s sur NYX_MODULE_INFO.
+- route:
+    id: Worker2Heartbeat
+    from:
+      uri: "timer:heartbeat2"
+      parameters:
+        fixedRate: true
+        period: 10000
+      steps:
+        - setBody:
+            simple:
+              expression: '{"error": "OK", "type": "lifesign", "module": "CamelWorker2", "version": "${env:CAMEL_WORKER_VERSION}", "alive": 1, "eventtype": "lifesign"}'
+        - to:
+            uri: "log:worker2"
+        - to:
+            uri: "jms:topic:NYX_MODULE_INFO"

@@ -1,0 +1,18 @@
+---
+profile: moderate
+exclude_paths:
+  - .github/
+  - collections/
+skip_list:
+  - yaml[line-length]
+  - yaml[truthy]
+  - command-instead-of-module
+  - command-instead-of-shell
+  - risky-file-permissions
+  - no-handler
+  - galaxy[no-changelog]
+  - name[template]
+  - key-order[task]
+  - var-naming[no-role-prefix]
+warn_list:
+  - experimental

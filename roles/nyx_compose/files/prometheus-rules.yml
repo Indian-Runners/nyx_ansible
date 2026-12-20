@@ -1,0 +1,371 @@
+# Règles d'alerte de la plateforme NYX.
+# Chaque seuil est justifié par une mesure réelle sur l'instance (voir les annotations).
+# Sans Alertmanager, ces règles s'évaluent et s'affichent dans Prometheus et Grafana,
+# mais n'envoient aucune notification : c'est l'étape suivante.
+groups:
+  - name: elasticsearch-cluster
+    rules:
+      - alert: ESClusterNotGreen
+        expr: elasticsearch_cluster_health_status{color="green"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Le cluster Elasticsearch n'est pas green depuis 5 minutes"
+          description: "Un shard non assigné ou une réplication en retard suffit à faire passer le cluster en yellow. Vérifier `_cluster/health?pretty` et `_cat/shards?h=index,shard,prirep,state,unassigned.reason`."
+
+      - alert: ESUnassignedShards
+        expr: elasticsearch_cluster_health_unassigned_shards > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} shard(s) Elasticsearch non assigné(s) depuis 10 minutes"
+          description: "Cause habituelle : allocation bloquée, disque au-dessus du watermark, ou nœud parti sans revenir. Le cluster reste interrogeable mais la redondance est dégradée."
+
+      - alert: ESMissingNodes
+        expr: elasticsearch_cluster_health_number_of_nodes < 5
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $value }} nœud(s) Elasticsearch sur 5 — un nœud a quitté le cluster"
+          description: "Le cluster est prévu à 5 nœuds (4 de données + 1 maître). En dessous, la perte d'un second nœud fait tomber des shards primaires."
+
+      - alert: ESPendingTasksHigh
+        expr: elasticsearch_cluster_health_number_of_pending_tasks > 50
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} tâches Elasticsearch en attente"
+          description: "Le nœud maître est saturé : créations d'index, changements de mapping ou réallocations s'empilent. Souvent le signe d'un disque lent ou d'une tempête de créations d'index."
+
+      - alert: ESThreadPoolRejections
+        expr: sum(rate(elasticsearch_thread_pool_rejected_count[5m])) > 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Des requêtes Elasticsearch sont rejetées par les pools de threads"
+          description: "Un pool plein renvoie des 429 aux clients : la charge dépasse la capacité. Regarder `type` dans le détail de la métrique pour savoir s'il s'agit de search, write ou bulk."
+
+      - alert: ESBreakersTripped
+        expr: sum(rate(elasticsearch_breakers_tripped[5m])) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Un circuit de protection Elasticsearch s'est ouvert"
+          description: "Le cluster refuse des opérations plutôt que de saturer le heap : fielddata, requêtes ou requests. Presque toujours une agrégation trop gourmande ou un heap trop petit."
+
+  - name: elasticsearch-noeuds
+    rules:
+      - alert: ESHeapHigh
+        expr: 100 * elasticsearch_jvm_memory_used_bytes{area="heap"} / elasticsearch_jvm_memory_max_bytes{area="heap"} > 85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Heap Elasticsearch à {{ printf \"%.0f\" $value }} % sur {{ $labels.name }}"
+          description: "Au-delà de 85 % le garbage collector prend le dessus et les recherches ralentissent. Le 01/11 le conteneur DataNode4 était à 94,7 % de sa limite mémoire pour 3,3 Go de heap utilisé sur 5."
+
+      - alert: ESHeapCritical
+        expr: 100 * elasticsearch_jvm_memory_used_bytes{area="heap"} / elasticsearch_jvm_memory_max_bytes{area="heap"} > 95
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Heap Elasticsearch à {{ printf \"%.0f\" $value }} % sur {{ $labels.name }} — risque de OutOfMemory"
+          description: "Un heap saturé fait échouer des requêtes puis tue la JVM. Réduire la charge ou augmenter le heap et la limite du conteneur."
+
+      - alert: ESGCTimeHigh
+        expr: sum by (name) (rate(elasticsearch_jvm_gc_collection_seconds_sum[10m])) > 0.2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "GC Elasticsearch à {{ printf \"%.2f\" $value }} s/s sur {{ $labels.name }}"
+          description: "Plus de 20 % du temps passé à collecter : le heap est trop petit pour la charge. C'est la métrique qui distingue une vraie pression mémoire d'un simple pic d'utilisation."
+
+      - alert: ESFileDescriptorsHigh
+        expr: elasticsearch_process_open_files_count / elasticsearch_process_max_files_descriptors > 0.85
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Descripteurs de fichiers Elasticsearch à {{ printf \"%.0f\" $value }} % de la limite sur {{ $labels.name }}"
+          description: "À 100 % les ouvertures d'index échouent et le nœud devient inutilisable. Le ulimits du compose est à 65536 : un nombre anormal vient souvent d'un client qui ne ferme pas ses connexions."
+
+      - alert: ESDiskLow
+        expr: 100 * elasticsearch_filesystem_data_available_bytes / elasticsearch_filesystem_data_size_bytes < 20
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Disque Elasticsearch à {{ printf \"%.0f\" $value }} % libre sur {{ $labels.name }}"
+          description: "Sous les watermarks (85 % / 90 % / 95 %) le cluster arrête d'allouer, puis passe les index en lecture seule. Purger des index anciens ou agrandir le disque."
+
+  - name: elasticsearch-sauvegardes
+    rules:
+      - alert: ESSnapshotStale
+        expr: time() - elasticsearch_snapshot_stats_latest_snapshot_timestamp_seconds > 36 * 3600
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Aucun snapshot Elasticsearch réussi depuis {{ $value | humanizeDuration }}"
+          description: "La politique SLM tourne chaque nuit à 01:30 et pousse vers S3 (bucket configuré). Au-delà de 36 h sans snapshot, les sauvegardes ne sont plus à jour — vérifier `_slm/policy?human` (last_failure) et les identifiants S3 du keystore."
+
+      - alert: ESSnapshotFailed
+        expr: increase(elasticsearch_slm_stats_snapshots_failed_total[24h]) > 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value }} snapshot(s) Elasticsearch en échec sur 24 h"
+          description: "Cause fréquente : identifiants S3 refusés, bucket inaccessible, ou nœud injoignable pendant la fenêtre. Le compteur repart de zéro au redémarrage du nœud interrogé."
+
+      # La métrique expose une série par état (RUNNING=1, STOPPING=0, STOPPED=0) et non une
+      # série par politique : `!= 1` déclenchait donc l'alerte sur les deux séries à zéro.
+      - alert: ESSLMStopped
+        expr: sum(elasticsearch_slm_stats_operation_mode{operation_mode="RUNNING"}) == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "La politique SLM Elasticsearch n'est plus en RUNNING"
+          description: "`operation_mode` vaut 1 quand la politique tourne, 2 en arrêt en cours, 0 à l'arrêt. Un arrêt signifie qu'aucun snapshot ne sera pris."
+
+  - name: conteneurs
+    rules:
+      - alert: ContainerRestarted
+        expr: changes(container_start_time_seconds{name=~"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|monitor_docker"}[15m]) > 0
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Le conteneur {{ $labels.name }} a redémarré"
+          description: "Un redémarrage inexpliqué explique une coupure de service. Croiser avec le journal du conteneur (OOM, exception au démarrage) et avec la mémoire juste avant."
+
+      - alert: ContainerMemoryNearLimit
+        # Un conteneur sans limite mémoire rapporte 0 octet : la division donne +Inf et l'alerte
+        # part pour tout le monde. On ne garde que les limites explicites (100 Mo à 1 To).
+        #
+        # Seuil à 95 % et non 90 % : un JVM à heap fixe vit structurellement haut dans son cgroup,
+        # puisque la working set compte le heap verrouillé plus les fichiers mmap de Lucene. Le
+        # 02/11 elasticsearch2 (heap 4 Gio, limite 6 Gio) stationnait à 91,8 % et franchissait le
+        # seuil 263 fois par jour : chaque oscillation valait un firing puis un resolved, donc
+        # deux messages Matrix. keep_firing_for absorbe le battement, for laisse le temps de voir
+        # une vraie montée.
+        expr: |
+          container_memory_working_set_bytes{name!=""} / container_spec_memory_limit_bytes{name!=""} > 0.95
+          and container_spec_memory_limit_bytes{name!=""} > 1e8
+          and container_spec_memory_limit_bytes{name!=""} < 1e12
+        for: 20m
+        keep_firing_for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.name }} à {{ $value | humanizePercentage }} de sa limite mémoire"
+          description: "Le noyau tuera le processus bien avant que l'hôte ne soit plein. Le 01/11 elasticsearch5 tournait à 94,7 % de sa limite de 7 Go avec 370 Mo de marge — baisser le heap a suffi."
+
+      - alert: ContainerNotReporting
+        expr: time() - container_last_seen{name=~"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter"} > 180
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.name }} ne rapporte plus rien depuis 3 minutes"
+          description: "Le conteneur est arrêté, supprimé ou bloqué au point de ne plus répondre à cAdvisor."
+
+      - alert: ExporterDown
+        expr: up{job=~"elasticsearch|cadvisor|node-exporter|nyx_rest"} == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "La cible {{ $labels.job }} ({{ $labels.instance }}) ne répond plus"
+          description: "Sans elle, les tableaux de bord se vident et les alertes qui en dépendent deviennent muettes. C'est le premier symptôme à regarder quand un panneau affiche « No data »."
+
+  - name: hote
+    rules:
+      - alert: HostDiskLow
+        expr: 100 * node_filesystem_avail_bytes{mountpoint="/"} / node_filesystem_size_bytes{mountpoint="/"} < 15
+        for: 15m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Disque à {{ printf \"%.0f\" $value }} % libre sur {{ $labels.instance }}"
+          description: "Elasticsearch arrête l'allocation sous 15 %, Docker ne peut plus écrire, les journaux disparaissent. Les images non utilisées sont récupérables avec `docker system df`."
+
+      - alert: HostMemoryHigh
+        expr: 100 * (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) > 90
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Mémoire à {{ printf \"%.0f\" $value }} % utilisée sur {{ $labels.instance }}"
+          description: "Calculé hors cache récupérable. Un hôte au-dessus de 90 % pendant quinze minutes finit par provoquer des OOM ou un swap actif."
+
+      - alert: HostSwapActive
+        expr: rate(node_memory_SwapFree_bytes[10m]) < -1048576
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "L'hôte {{ $labels.instance }} échange activement vers le swap"
+          description: "Un swap qui se remplit en continu signifie qu'il n'y a plus de mémoire libre. À distinguer du swap résiduel, qui ne bouge pas et ne coûte rien."
+
+      - alert: HostLoadHigh
+        expr: node_load5 / count by (instance) (node_cpu_seconds_total{mode="idle"}) > 1.2
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Charge de {{ printf \"%.1f\" $value }} par vCPU sur {{ $labels.instance }}"
+          description: "Au-delà de 1,2 par cœur, les requêtes attendent leur tour. Comparer avec le CPU et l'iowait : une charge haute avec un CPU inactif indique un disque lent."
+
+  # La chaîne qui surveille doit être surveillée : sans ce groupe, une alerte qui ne part pas
+  # ressemble exactement à une plateforme qui va bien.
+  - name: meta-surveillance
+    rules:
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: info
+        annotations:
+          summary: "Battement quotidien de la chaîne d'alertes"
+          description: "Cette alerte est toujours active et se répète toutes les 24 h : sa seule fonction est de prouver que Prometheus évalue, qu'Alertmanager route et que le pont publie. Si tu ne reçois plus ce message, la chaîne est rompue — pas forcément la plateforme."
+
+      - alert: AlertmanagerDown
+        expr: up{job="alertmanager"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Alertmanager ne répond plus — aucune notification ne partira"
+          description: "Prometheus continue d'évaluer et de pousser, Alertmanager garde les alertes en mémoire une fois revenu, mais pendant l'interruption rien n'est envoyé. Vérifier `docker logs alertmanager` (configuration invalide, volume, OOM)."
+
+      - alert: BridgeDown
+        expr: up{job="matrix_bridge"} == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Le pont Matrix ne répond plus — aucune notification ne partira"
+          description: "Le service matrix_bridge n'expose plus /metrics. Alertmanager réessaie avec un back-off et conserve les alertes en file, mais elles n'arrivent pas tant que le pont est arrêté."
+
+      - alert: BridgeNotDelivering
+        # La condition testait l'âge du dernier envoi réussi : elle devenait vraie dès qu'une
+        # heure passait sans alerte, donc chaque nuit calme produisait un firing — et le message
+        # de l'alerte elle-même, publié par le pont, remettait last_success à jour et la
+        # résolvait deux minutes plus tard. Le 03/11 : dernier envoi à 00:10, firing à 01:11,
+        # résolution à 01:23 par sa propre notification. On teste maintenant ce que l'annotation
+        # annonce : des notifications arrivent et aucune ne sort.
+        expr: |
+          increase(matrix_bridge_notifications_total[15m]) > 0
+          and on() increase(matrix_bridge_sent_total[15m]) == 0
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Le pont reçoit des alertes et n'en publie plus"
+          description: "Des notifications arrivent au pont sans qu'aucune ne parte dans les quinze dernières minutes : jeton Matrix expiré, salon supprimé, ou bot expulsé. Les compteurs matrix_bridge_failed_total et les journaux du pont donnent le code HTTP exact. Le silence, lui, ne déclenche plus rien : le pont n'écrit que quand il y a une alerte."
+
+      - alert: AlertmanagerConfigBroken
+        expr: alertmanager_config_last_reload_successful == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Alertmanager n'arrive pas à charger sa configuration"
+          description: "Il tourne avec la configuration précédente ou aucune : les routes et les inhibitions ne reflètent plus le fichier. Erreur exacte dans les journaux."
+
+      - alert: PrometheusConfigBroken
+        expr: prometheus_config_last_reload_successful == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus n'arrive pas à charger sa configuration"
+          description: "Idem : la configuration sur disque est invalide et la version en mémoire reste active."
+
+  - name: api-nyx
+    rules:
+      - alert: NyxApiDown
+        expr: nyx_up == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "L'API NYX ne répond plus"
+          description: "`nyx_up` est publié par /api/v1/metrics de nyx_rest. Si le conteneur est vivant mais que cette alerte tombe, c'est Elasticsearch, Redis ou le broker qui est en cause — voir les alertes suivantes."
+
+      - alert: NyxDependencyDown
+        expr: nyx_elasticsearch_up == 0 or nyx_redis_up == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Dépendance indisponible pour l'API NYX"
+          description: "Elasticsearch ou Redis est injoignable : /api/v1/healthz renvoie 503 et plus aucune route ne fonctionne correctement."
+
+      - alert: NyxBrokerStale
+        expr: nyx_broker_life_sign_age_seconds > 30
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Dernier life sign du broker vieux de {{ printf \"%.0f\" $value }} secondes"
+          description: "Les modules publient sur /topic/NYX_MODULE_INFO toutes les 5 s. Un life sign périmé signifie qu'un worker est debout mais a perdu STOMP — le cas que /healthz a été écrit pour attraper."
+
+      # Le 01/11 cette règle a sonné à 6 % alors que l'API comptait 3 erreurs sur 409 appels
+      # (0,7 %) : sur une API qui fait un appel par minute, trois erreurs dans la fenêtre
+      # suffisent à dépasser le seuil, et `clamp_min` ne protège que de la division par zéro.
+      # On exige donc un volume minimal ET un nombre d'erreurs minimal pour parler de taux.
+      - alert: NyxErrorRateHigh
+        expr: |
+          (
+            sum(rate(nyx_errors_total[15m])) / clamp_min(sum(rate(nyx_requests_total[15m])), 0.01) > 0.05
+            and sum(rate(nyx_requests_total[15m])) > 0.2
+            and sum(increase(nyx_errors_total[15m])) > 10
+          )
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Taux d'erreur de l'API à {{ $value | humanizePercentage }}"
+          description: "Les compteurs sont par worker gunicorn : la somme couvre les trois. Un taux élevé après un déploiement indique une régression, sinon une dépendance dégradée. La règle ne se déclenche qu'au-delà de 0,2 requête/s et de 10 erreurs sur 15 min."
+
+      # Le login est le seul point que frappe un attaquant sans token : deux alertes dédiées.
+      # `nyx_auth_blocked_total` ne compte que les tentatives écartées par le garde, donc un
+      # utilisateur qui se trompe deux fois ne réveille personne.
+      - alert: NyxLoginBruteForce
+        expr: sum(increase(nyx_auth_blocked_total[15m])) > 10
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} tentatives de login écartées en 15 min"
+          description: "Force brute en cours. Regarder nyx_authfail (agrégation par ip et par login) pour identifier la source, puis bannir l'IP au pare-feu si elle se maintient."
+
+      - alert: NyxLoginFailures
+        expr: sum(increase(nyx_auth_failures_total[15m])) > 25
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} échecs d'authentification en 15 min"
+          description: "Beaucoup de mots de passe faux, sans que le garde n'ait encore bloqué : soit plusieurs comptes visés depuis plusieurs IP, soit une panne d'authentification (AD injoignable). Vérifier nyx_authfail et le connecteur AD avant de conclure à une attaque."
+
+      # Complément indispensable au taux : à faible trafic, une tempête d'erreurs ne pèse pas
+      # sur un ratio. Celle-ci compte les erreurs en absolu, sans condition de volume.
+      - alert: NyxErrorsSpike
+        expr: sum(increase(nyx_errors_total[15m])) > 20
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $value | printf \"%.0f\" }} erreurs d'API en 15 minutes"
+          description: "Pic d'erreurs indépendant du taux : regarder /api/v1/activity ou l'index nyx_apicalls pour le chemin et le code exacts (champ `error`)."

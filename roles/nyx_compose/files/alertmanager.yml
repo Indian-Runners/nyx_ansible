@@ -1,0 +1,66 @@
+# Alertmanager de la plateforme NYX.
+#
+# Reçoit les 26 règles de prometheus-rules.yml et les publie dans Matrix via matrix_bridge
+# (Alertmanager n'a pas de récepteur Matrix natif).
+#
+# Politique : une alerte critique part seule et vite, une alerte de confort est regroupée.
+# Les règles d'inhibition évitent la cascade — un nœud qui quitte le cluster produit à lui seul
+# une dizaine d'alertes de shards, et une cible Prometheus muette rend toutes les autres suspectes.
+global:
+  resolve_timeout: 5m
+
+route:
+  receiver: matrix
+  group_by: ['alertname', 'severity']
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # Le battement quotidien : s'il cesse, c'est la chaîne qui est cassée.
+    - matchers: ['alertname="Watchdog"']
+      receiver: matrix
+      group_wait: 10s
+      group_interval: 1m
+      repeat_interval: 24h
+    - matchers: ['severity="critical"']
+      receiver: matrix
+      group_wait: 10s
+      group_interval: 2m
+      repeat_interval: 30m
+    - matchers: ['severity="warning"']
+      receiver: matrix
+      group_wait: 2m
+      group_interval: 15m
+      repeat_interval: 12h
+
+inhibit_rules:
+  # Un exporteur muet rend toutes les métriques qu'il fournit obsolètes : ses alertes n'ont
+  # plus de sens, ce sont les cibles qu'il faut regarder.
+  - source_matchers: ['alertname="ExporterDown"']
+    target_matchers: ['alertname=~"ES.*|Nyx.*"']
+
+  # Un nœud qui quitte le cluster provoque shards non assignés, cluster non green et parfois
+  # rejets : une seule alerte suffit.
+  - source_matchers: ['alertname="ESMissingNodes"']
+    target_matchers: ['alertname=~"ESClusterNotGreen|ESUnassignedShards|ESPendingTasksHigh"']
+
+  - source_matchers: ['alertname="ESClusterNotGreen"']
+    target_matchers: ['alertname="ESUnassignedShards"']
+
+  # Disque de l'hôte plein : c'est la cause, pas les alertes Elasticsearch qui en découlent.
+  - source_matchers: ['alertname="HostDiskLow"']
+    target_matchers: ['alertname="ESDiskLow"']
+
+  # Le heap saturé explique déjà les rejets de pools et des GC longs.
+  - source_matchers: ['alertname="ESHeapCritical"']
+    target_matchers: ['alertname=~"ESHeapHigh|ESGCTimeHigh|ESThreadPoolRejections|ESBreakersTripped"']
+
+  # API tombée : ses alertes de dépendance n'apportent rien de plus.
+  - source_matchers: ['alertname="NyxApiDown"']
+    target_matchers: ['alertname=~"NyxDependencyDown|NyxBrokerStale|NyxErrorRateHigh"']
+
+receivers:
+  - name: matrix
+    webhook_configs:
+      - url: http://matrix_bridge:8099/alert
+        send_resolved: true

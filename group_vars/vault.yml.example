@@ -1,0 +1,24 @@
+---
+# Copy to group_vars/vault.yml and encrypt it:
+#   ansible-vault encrypt group_vars/vault.yml
+# Run playbooks with --ask-vault-pass, or set ANSIBLE_VAULT_PASSWORD_FILE.
+#
+# Any key left out or empty falls back to the value generated once on the host
+# ({{ nyx_secret_file }}, 0600, root) by the nyx_secrets role — see roles/nyx_secrets/defaults/main.yml.
+# Never commit a clear-text vault.yml: the history of the old deployment repo already leaked
+# broker and database passwords once.
+
+# Generated on the host when absent (random, reused on every later run)
+vault_amqc_password: ""        # ActiveMQ admin / STOMP password
+vault_pg_password: ""          # PostgreSQL postgres password
+vault_jupyter_token: ""        # JupyterLab token
+
+# Supplied by the operator (no random default makes sense)
+vault_smtp_password: ""          # nyx_rest_helper SMTP
+vault_grafana_smtp_password: ""  # Grafana alerting SMTP
+vault_grafana_api_key: ""        # Grafana read-only service-account token (report data export)
+vault_matrix_token: ""           # Matrix bot access token (matrix_bridge module)
+vault_s3_access_key: ""          # Elasticsearch S3 snapshot keystore
+vault_s3_secret_key: ""          # Elasticsearch S3 snapshot keystore
+vault_github_client_secret: ""   # GitHub sign-in provider
+vault_entra_client_secret: ""    # Entra ID sign-in provider

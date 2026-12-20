@@ -1,0 +1,14 @@
+apiVersion: 1
+# Grafana 13 reads dashboards from unified storage: this provider runs but
+# ignores its folder content (see roles/nyx_compose/files/grafana-dashboards/).
+# The dashboard JSON is copied beside this file for reference; import it via
+# the UI (Dashboards -> New -> Import) or POST /api/dashboards/db.
+providers:
+  - name: nyx
+    orgId: 1
+    folder: ''
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/shared/dashboards

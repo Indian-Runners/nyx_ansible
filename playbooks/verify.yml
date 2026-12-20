@@ -1,0 +1,8 @@
+---
+- name: Verify the running NYX stack
+  hosts: nyx
+  become: true
+  gather_facts: false
+  roles:
+    - role: nyx_verify
+      tags: [verify]

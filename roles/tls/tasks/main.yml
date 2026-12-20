@@ -1,0 +1,104 @@
+---
+- name: Provision a Let's Encrypt certificate
+  when: nyx_tls_mode == 'letsencrypt'
+  block:
+    - name: Install certbot
+      ansible.builtin.apt:
+        name: "{{ nyx_tls_certbot_packages }}"
+        state: present
+
+    - name: Check whether the certificate already exists
+      ansible.builtin.stat:
+        path: "{{ nyx_tls_archive_dir }}/{{ nyx_tls_cert_file }}"
+      register: nyx_tls_archive_stat
+
+    - name: Request the certificate (standalone)
+      ansible.builtin.command:
+        argv:
+          - certbot
+          - certonly
+          - --standalone
+          - --non-interactive
+          - --agree-tos
+          - --email
+          - "{{ nyx_tls_email }}"
+          - --domain
+          - "{{ nyx_domain }}"
+          - --keep-until-expiring
+      when: not nyx_tls_archive_stat.stat.exists
+
+    - name: Install the renewal deploy hook that reloads nginx
+      ansible.builtin.copy:
+        dest: "{{ nyx_tls_renew_hook_script }}"
+        mode: "0755"
+        content: |
+          #!/bin/sh
+          # Reload openresty after a renewal so the new certificate is served.
+          docker exec {{ nyx_stack_project }}-nginx-1 /usr/local/openresty/bin/openresty -s reload || true
+
+    - name: Make sure the certificate archive file the compose mounts exists
+      ansible.builtin.stat:
+        path: "{{ nyx_tls_archive_dir }}/{{ nyx_tls_cert_file }}"
+      register: nyx_tls_after_stat
+      when: not nyx_tls_archive_stat.stat.exists
+
+    - name: Warn when certbot numbered the archive differently
+      ansible.builtin.debug:
+        msg: >-
+          WARNING: {{ nyx_tls_archive_dir }}/{{ nyx_tls_cert_file }} does not exist.
+          List {{ nyx_tls_archive_dir }} and set nyx_tls_cert_file / nyx_tls_key_file
+          to the current certbot number.
+      when:
+        - not nyx_tls_archive_stat.stat.exists
+        - nyx_tls_after_stat is defined
+        - not nyx_tls_after_stat.stat.exists
+
+- name: Generate a self-signed certificate (non-production modes)
+  when: nyx_tls_mode == 'selfsigned'
+  block:
+    - name: Create the certificate directories
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        mode: "0755"
+      loop:
+        - "{{ nyx_tls_archive_dir }}"
+        - "{{ nyx_tls_live_dir }}"
+
+    - name: Check the self-signed certificate
+      ansible.builtin.stat:
+        path: "{{ nyx_tls_archive_dir }}/{{ nyx_tls_cert_file }}"
+      register: nyx_tls_self_stat
+
+    - name: Create the self-signed certificate
+      ansible.builtin.command:
+        argv:
+          - openssl
+          - req
+          - -x509
+          - -nodes
+          - -newkey
+          - rsa:2048
+          - -days
+          - "825"
+          - -subj
+          - "/CN={{ nyx_domain }}"
+          - -keyout
+          - "{{ nyx_tls_archive_dir }}/{{ nyx_tls_key_file }}"
+          - -out
+          - "{{ nyx_tls_archive_dir }}/{{ nyx_tls_cert_file }}"
+      when: not nyx_tls_self_stat.stat.exists
+
+    - name: Link the live files to the archive copies
+      ansible.builtin.file:
+        src: "{{ nyx_tls_archive_dir }}/{{ item.src }}"
+        dest: "{{ nyx_tls_live_dir }}/{{ item.dest }}"
+        state: link
+      loop:
+        - { src: "{{ nyx_tls_cert_file }}", dest: fullchain.pem }
+        - { src: "{{ nyx_tls_key_file }}", dest: privkey.pem }
+
+- name: Leave the TLS configuration alone
+  ansible.builtin.debug:
+    msg: "nyx_tls_mode=none — nginx will mount {{ nyx_tls_archive_dir }} as /certs; provide the files yourself."
+  when: nyx_tls_mode == 'none'

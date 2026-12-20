@@ -1,0 +1,17 @@
+{
+    "name": "node-red-project",
+    "description": "A Node-RED Project",
+    "version": "0.0.1",
+    "private": true,
+    "dependencies": {
+        "@node-red-contrib-themes/theme-collection": "~4.1.0",
+        "@stormpass/node-red-contrib-amqp": "~1.4.1",
+        "node-red-contrib-simple-aws": "~0.1.6",
+        "node-red-dashboard": "~3.6.5",
+        "node-red-node-email": "~5.0.4",
+        "node-red-node-openweathermap": "~1.0.1",
+        "node-red-node-random": "~0.4.1",
+        "node-red-node-stomp": "~1.0.6",
+        "random-generator_node-red-contrib": "~1.0.0"
+    }
+}

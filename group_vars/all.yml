@@ -1,0 +1,234 @@
+---
+# ─────────────────────────────────────────────────────────────────────────────
+# NYX — instance parameters.
+#
+# Everything an operator changes lives here, or in the inventory / host_vars of
+# the instance. `nyx_images` is the ONLY place an image version is stated.
+# Secrets never live here: see group_vars/vault.yml.example.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# ── Identity ────────────────────────────────────────────────────────────────
+nyx_domain: nyx.example.org
+nyx_base_dir: /data/nyx
+nyx_timezone: Europe/Paris
+nyx_stack_project: nyx                # docker compose project name
+nyx_https_port: 443
+nyx_amqc_bind_ip: 127.0.0.1            # host address the STOMP port 61613 binds to (e.g. a Tailscale IP on prod)
+nyx_compose_dir: "{{ nyx_base_dir }}/docker-compose"
+nyx_config_dir: "{{ nyx_compose_dir }}/config"
+nyx_adminssh_user: "{{ ansible_user | default('ubuntu') }}"
+
+# ── Host management ─────────────────────────────────────────────────────────
+nyx_manage_ufw: true
+nyx_ufw_extra_ports: []               # e.g. ["61613/tcp"] for STOMP from the PLCs
+nyx_manage_swap: true
+nyx_swap_size_mb: 2048
+nyx_docker_users: ["{{ nyx_adminssh_user }}"]
+
+# ── Modules: false removes the module's services from the compose file ──────
+# (Elasticsearch, Redis, ActiveMQ, PostgreSQL, nginx and the NYX core —
+#  nyx_restapi, nyx_rest_helper, nyx_ui_v3, nyx_lambda_1, nyx_ws_server,
+#  nyx_reportrunner_1, nyx_scheduler and the camel workers — are mandatory.)
+nyx_modules:
+  kibana: true
+  kibananyx: true
+  grafana: true
+  grafananyx: true
+  nodered: true
+  kaoto: true
+  cerebro: true
+  jupylab: false
+  logs: true
+  controls: false
+  prometheus: true
+  monitor_docker: true
+  jasper: true
+  converter: true
+  matrix_bridge: false
+  ssh_attacks: false
+  redis_commander: true
+
+# ── Elasticsearch topology ──────────────────────────────────────────────────
+nyx_es_cluster_name: MainCluster
+nyx_es_nodes:
+  - name: elasticsearch
+    hostname: SingleNode
+    node_name: MainNode
+    roles: '["master"]'
+    heap: 2g
+    memory: 6G
+  - name: elasticsearch2
+    hostname: SingleNode
+    node_name: DataNode1
+    roles: '["data", "ingest"]'
+    heap: 4g
+    memory: 6G
+  - name: elasticsearch3
+    hostname: SingleNode
+    node_name: DataNode2
+    roles: '["data", "ingest"]'
+    heap: 2g
+    memory: 6G
+  - name: elasticsearch4
+    hostname: SingleNode
+    node_name: DataNode3
+    roles: '["data", "ingest"]'
+    heap: 2g
+    memory: 6G
+
+# ── TLS ─────────────────────────────────────────────────────────────────────
+nyx_tls_mode: letsencrypt             # letsencrypt | selfsigned | none
+nyx_tls_email: admin@example.org
+nyx_tls_live_dir: "/etc/letsencrypt/live/{{ nyx_domain }}"
+nyx_tls_archive_dir: "/etc/letsencrypt/archive/{{ nyx_domain }}"
+nyx_tls_cert_file: fullchain1.pem     # certbot numbers the archive copies
+nyx_tls_key_file: privkey1.pem
+
+# ── Images (the only place a version is stated) ─────────────────────────────
+nyx_images:
+  elasticsearch: docker.elastic.co/elasticsearch/elasticsearch:9.5.1
+  kibana: docker.elastic.co/kibana/kibana:9.5.1
+  kibananyx: docker.elastic.co/kibana/kibana:9.5.1
+  grafana: grafana/grafana-enterprise:13.2.4-ubuntu
+  grafananyx: grafana/grafana-enterprise:13.2.4-ubuntu
+  ilm_bootstrap: curlimages/curl:8.23.0
+  grafana_db_syncer: alpine@sha256:5b10f432ef3da1b8d4c7eb6c487f2f5a8f096bc91145e68878dd4a5019afde11
+  nodered: nodered/node-red:5.0.10-24
+  kaoto: quay.io/kaotoio/kaoto-app@sha256:d6e396b61b1f74bcdac00f9a7d69d2848ead059626ebaa0d3f4d5059e36b0486
+  kaoto_files: snuids/kaoto-files:v2.3
+  cerebro: lmenezes/cerebro:0.9.4
+  jupylab: jupyter-lab-image
+  nyx_logs: snuids/nyx_logs:v1.5
+  nyx_controls: snuids/nyx_controls:v1.5
+  amqc: snuids/activemq-amqcmonitoring:v6.3.3
+  redis: redis:7.4.2
+  redis_commander: rediscommander/redis-commander@sha256:19cd0c49f418779fa2822a0496c5e6516d0c792effc39ed20089e6268477e40a
+  postgres: postgres:18.7
+  nyx_restapi: snuids/nyx_rest:v3.23.2
+  nyx_rest_helper: snuids/nyx_rest_helper:v3.23.2
+  nyx_ui_v3: snuids/nyx_ui:v3.6.61
+  nyx_lambda_1: snuids/nyx_lambda:v1.6.5
+  nyx_converter: gotenberg/gotenberg:9.9.2-libreoffice
+  nyx_reportrunner_1: snuids/nyx-reportrunner:v1.9.35
+  nyx_scheduler: snuids/nyx_reportscheduler:v1.0.12
+  nyx_ws_server: snuids/nyx_ws_server:v1.2.5
+  camelworker1: snuids/camel4:v1.6
+  camelworker2: snuids/camel4:v1.11
+  nginx: openresty/openresty:alpine
+  monitor_docker: snuids/nyxmonitordocker:v1.1.1
+  prometheus: prom/prometheus:v3.8.1
+  cadvisor: gcr.io/cadvisor/cadvisor:v0.55.1
+  node_exporter: prom/node-exporter:v1.10.2
+  elasticsearch_exporter: prometheuscommunity/elasticsearch-exporter:v1.11.0
+  alertmanager: prom/alertmanager:v0.34.2
+  matrix_bridge: python:3.12-alpine
+  nyx_jasper_creator: snuids/nyx-jasper-creator:1.0.22
+  ssh_attacks: snuids/ssh-attacks:v1.0.0
+
+nyx_pull_images: true                 # compose pull policy: always / missing
+nyx_remove_orphans: true              # a module switched off has its containers removed
+
+# ── Service environment: non-secret values (secrets come from nyx_sec) ──────
+nyx_env:
+  welcome_message: NYX Platform
+  icon: plug
+  # Broker / Elasticsearch coordinates used by every worker
+  amqc_url: amqc
+  amqc_login: admin
+  amqc_port: 61613
+  elk_url: elasticsearch
+  elk_port: 9200
+  elk_ssl: false
+  # PostgreSQL
+  pg_login: postgres
+  pg_host: postgres
+  pg_port: 5432
+  pg_database: nyx
+  # URLs
+  output_url: "https://{{ nyx_domain }}/generatedreports/"
+  jasper_api: http://nyx-jasper-creator:8080/api/v1/generate-report
+  data_source_api: "https://{{ nyx_domain }}/api/v1/datasource/"
+  converter_url: http://nyx_converter:3000
+  converter_timeout: 180
+  grafana_url: http://grafana:3000
+  grafana_verify_ssl: false
+  grafana_timeout: 120
+  grafana_max_datapoints: 1000
+  grafana_max_rows_per_sheet: 100000
+  # SMTP (rest helper + Grafana alerts)
+  smtp_address: smtp.example.org
+  smtp_port: 465
+  smtp_user: noreply@example.org
+  smtp_from: noreply@example.org
+  smtp_ssl: true
+  smtp_tls: false
+  grafana_smtp_host: smtp.example.org:465
+  grafana_smtp_user: alerts@example.org
+  grafana_smtp_from: alerts@example.org
+  grafana_smtp_from_name: NYX Alerts
+  # Sign-in providers — empty disables them
+  github_redirect_uri: ""
+  github_client_id: ""
+  github_unknown_accounts: ""
+  entra_tenant_id: ""
+  entra_client_id: ""
+  entra_redirect_uri: ""
+  entra_unknown_accounts: ""
+  # Privacy notice shown by the console — empty shows "à compléter"
+  privacy_controller: ""
+  privacy_address: ""
+  privacy_contact: ""
+  # JupyterLab
+  jupyter_base_url: /jupylab/
+  # Matrix bridge
+  matrix_homeserver: ""
+  matrix_room: ""
+  # Misc
+  cookiesecure: 0
+  python_unbuffered: 1
+
+# ── What nyx_apps seeds after the stack is up ────────────────────────────────
+nyx_admin:
+  login: admin
+  mail: admin@example.org
+  firstname: Administrator
+  privileges: ["admin"]
+  language: fr
+
+# Controller-side path of a nyx-config-bundle JSON used to seed the design
+# (nyx_app, nyx_indice, nyx_privilege, nyx_filter, nyx_translation,
+#  nyx_datasource). Empty = skip. Produced on an existing instance with
+#  `GET /api/v1/config/export` (see nyx_rest/tools/nyx_config.py).
+nyx_config_bundle: ""
+
+# Extra PostgreSQL databases (the database named by nyx_env.pg_database exists
+# from POSTGRES_DB at first start).
+nyx_pg_databases: []
+
+# Indices the platform expects to find (created empty when missing; the bundle
+# fills them when one is given).
+nyx_core_indices:
+  - nyx_user
+  - nyx_app
+  - nyx_indice
+  - nyx_privilege
+  - nyx_filter
+  - nyx_translation
+  - nyx_datasource
+  - nyx_config
+
+# ── Verification thresholds ──────────────────────────────────────────────────
+nyx_verify_min_containers: 20
+nyx_verify_required_services:
+  - elasticsearch
+  - redis
+  - amqc
+  - postgres
+  - nyx_restapi
+  - nyx_ui_v3
+  - nginx
+
+# ── Internal contract (set by the roles, listed here so the names are visible) ─
+#   nyx_sec            dict of secrets resolved by nyx_secrets (vault > host store)
+#   nyx_secret_store   dict read from/persisted to nyx_secret_file
+#   nyx_expected_count number of services the rendered compose file declares

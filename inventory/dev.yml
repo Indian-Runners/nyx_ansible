@@ -1,0 +1,35 @@
+---
+all:
+  children:
+    nyx:
+      hosts:
+        dev:
+          ansible_connection: local
+          ansible_python_interpreter: "{{ ansible_playbook_python }}"
+  vars:
+    nyx_domain: nyx.dev.local
+    nyx_base_dir: /srv/nyx-dev
+    nyx_tls_mode: selfsigned
+    nyx_manage_ufw: false
+    nyx_manage_swap: false
+    nyx_pull_images: true
+    nyx_modules:
+      kibana: false
+      kibananyx: true
+      grafana: true
+      grafananyx: false
+      nodered: false
+      kaoto: false
+      cerebro: false
+      jupylab: false
+      logs: true
+      controls: false
+      prometheus: false
+      monitor_docker: false
+      jasper: false
+      converter: false
+      matrix_bridge: false
+      ssh_attacks: false
+      redis_commander: false
+    nyx_es_nodes:
+      - { name: elasticsearch, hostname: SingleNode, node_name: MainNode, roles: '["master","data","ingest"]', heap: 1g, memory: 2G }

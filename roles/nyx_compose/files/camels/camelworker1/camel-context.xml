@@ -1,0 +1,85 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Configures the Camel Context-->
+
+<beans xmlns="http://www.springframework.org/schema/beans"
+       xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+       xsi:schemaLocation="
+       http://www.springframework.org/schema/beans http://www.springframework.org/schema/beans/spring-beans.xsd
+       http://camel.apache.org/schema/spring http://camel.apache.org/schema/spring/camel-spring.xsd">
+
+  <camelContext xmlns="http://camel.apache.org/schema/spring">
+    <!-- <jmxAgent id="agent" statisticsLevel="RoutesOnly"/> -->
+    <jmxAgent id="agent"/>
+    <!-- here is a sample which processes the input files
+         (leaving them in place - see the 'noop' flag)
+         then performs content based routing on the message using XPath -->
+
+
+    <!--route id="TATA">
+        <from uri="imaps://imap.mail.eu-west-1.awsapps.com:993?username=<MAIL_USER>&amp;password=<MAIL_PASSWORD>&amp;delete=true&amp;fetchSize=100&amp;delay=5000"/>
+        <to uri="log:mail"/>
+    </route-->
+    <route id="PLCLOG1">
+      <from uri="jms:queue:PLCLOG1"/>
+      <setHeader name="server">
+          <constant>1</constant>
+      </setHeader>
+      <to uri="jms:queue:PLCLOG"/>
+    </route>
+
+    <route id="PLCLOG2">
+      <from uri="jms:queue:PLCLOG2"/>
+      <setHeader name="server">
+          <constant>2</constant>
+      </setHeader>
+      <to uri="jms:queue:PLCLOG"/>
+    </route>
+      
+    <route id="Test">
+      <from uri="timer://foo?fixedRate=true&amp;period=5000"/>
+      <to uri="log:foo"/>
+      <setBody>
+        <java>
+        "In ROute";
+
+        </java>
+      </setBody>
+
+      <log message="TEST AMA============================="/>
+    </route>
+
+    <route id="TEST2">
+      <from uri="jms:topic:STATUS"/>
+      <log message="STATUS2 ${body}"/>
+    </route>
+      
+    <route>
+      <from uri="jms:topic:STATUS"/>
+      <log message="STATUS ${body}"/>
+    </route>
+
+        <!--Generate Module Info -->
+        <!-- La version vient de l environnement (CAMEL_WORKER_VERSION, posee dans le compose a cote
+             du tag de l image). Elle etait figee a v1.0.1 : le module annoncait la meme version
+             quelle que soit l image deployee. -->
+        <route id="ModuleInfo">
+            <from uri="timer://lifesign?period=5000"/>
+            <setBody>
+                <simple>{"error": "OK", "type": "lifesign", "module": "CamelWorker1", "version": "${env:CAMEL_WORKER_VERSION}", "alive": 1, "eventtype": "lifesign"}</simple>
+            </setBody>
+            <!--to uri="log:COUCOU?level=Error"/-->
+            <to uri="jms:topic:NYX_MODULE_INFO"/>
+        </route>
+
+      <route id="ConvertNyxModuleInfo">
+          <from uri="jms:topic:RPN_MODULE_INFO"/>
+          <log message="RPN ${body}"/>
+          <to uri="jms:topic:NYX_MODULE_INFO"/>
+      </route>
+
+  </camelContext>
+
+  <bean id="jms" class="org.apache.camel.component.activemq.ActiveMQComponent">
+		<property name="brokerURL" value="tcp://amqc:61616"/>
+	</bean>
+</beans>

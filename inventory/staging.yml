@@ -1,0 +1,30 @@
+---
+all:
+  children:
+    nyx:
+      hosts:
+        staging:
+          ansible_host: "{{ lookup('env', 'NYX_HOST') | default('staging.example.org', true) }}"
+          ansible_user: "{{ lookup('env', 'NYX_USER') | default('ubuntu', true) }}"
+  vars:
+    nyx_domain: staging.example.org
+    nyx_es_nodes:
+      - { name: elasticsearch, hostname: SingleNode, node_name: MainNode, roles: '["master","data","ingest"]', heap: 2g, memory: 3G }
+    nyx_modules:
+      kibana: true
+      kibananyx: true
+      grafana: true
+      grafananyx: true
+      nodered: false
+      kaoto: false
+      cerebro: true
+      jupylab: false
+      logs: true
+      controls: false
+      prometheus: true
+      monitor_docker: true
+      jasper: false
+      converter: false
+      matrix_bridge: false
+      ssh_attacks: false
+      redis_commander: false

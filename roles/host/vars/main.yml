@@ -1,0 +1,2 @@
+---
+# empty: firewall rules are built inline in tasks/main.yml

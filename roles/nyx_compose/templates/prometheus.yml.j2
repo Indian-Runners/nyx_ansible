@@ -1,0 +1,42 @@
+global:
+  scrape_interval: 15s
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ['alertmanager:9093']
+
+rule_files:
+  - /etc/prometheus/rules.yml
+
+scrape_configs:
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+  - job_name: 'cadvisor'
+    static_configs:
+      - targets: ['cadvisor:8080']
+  - job_name: 'node-exporter'
+    static_configs:
+      - targets:
+          - 'node-exporter:9100'
+{% for t in nyx_prometheus_extra_node_targets %}
+          - '{{ t }}'
+{% endfor %}
+
+  # Elasticsearch metrics (heap, GC, shards, snapshots) via the dedicated exporter
+  - job_name: 'elasticsearch'
+    static_configs:
+      - targets: ['elasticsearch_exporter:9114']
+  # Alertmanager's own metrics, to know whether the alerting chain is alive
+  - job_name: 'alertmanager'
+    static_configs:
+      - targets: ['alertmanager:9093']
+  # The Matrix bridge exposes /metrics: without it a dead bridge goes unnoticed
+  - job_name: 'matrix_bridge'
+    static_configs:
+      - targets: ['matrix_bridge:8099']
+  # NYX API application metrics (/api/v1/metrics, Prometheus format)
+  - job_name: 'nyx_rest'
+    metrics_path: /api/v1/metrics
+    static_configs:
+      - targets: ['nyx_restapi:8000']
