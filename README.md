@@ -1,4 +1,4 @@
-# nyx-ansible
+# nyx_ansible
 
 Ansible description of a NYX instance: it prepares a bare Ubuntu host, lays out
 `/data/nyx`, renders every configuration file, brings the Docker Compose stack up
