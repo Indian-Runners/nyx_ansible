@@ -280,6 +280,35 @@
     and ((nyx_seed_docs.stdout | from_json).status | default(201)) not in [200, 201]
     and (((nyx_seed_docs.stdout | from_json).error | default({})).type | default('')) != 'version_conflict_engine_exception'
 
+- name: Point the Kibana external app to the standard /kibana/ route
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - POST
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/nyx_app/_update/app-kibana"
+    stdin: >-
+      {{ {'script': {'source': "ctx._source.config.url = params.url",
+          'params': {'url': './kibana/'}}} | to_json }}
+  register: nyx_kibana_app_update
+  changed_when: >-
+    nyx_kibana_app_update.stdout is defined
+    and ((nyx_kibana_app_update.stdout | from_json).result | default('')) == 'updated'
+  failed_when: >-
+    nyx_kibana_app_update.stdout is defined
+    and ((nyx_kibana_app_update.stdout | from_json).result | default('')) not in ['noop', 'updated']
+
 # ── 3b. UI CSS document (/api/v1/ui_css reads nyx_config/_doc/nyx_css) ──────
 - name: Read the UI CSS document
   ansible.builtin.command:

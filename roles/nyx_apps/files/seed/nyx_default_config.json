@@ -135,7 +135,7 @@
         "tableFieldsToFilter": [],
         "writeprivileges": [],
         "queryfilters": [],
-        "url": "./kibananyx/"
+        "url": "./kibana/"
       },
       "icon": "chart-pie",
       "order": 51,
