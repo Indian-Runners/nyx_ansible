@@ -76,7 +76,7 @@ Tags select a slice of the run:
 | `nyx_timezone` | `Europe/Paris` | `TZ` of every service |
 | `nyx_stack_project` | `nyx` | compose project name (container prefixes) |
 | `nyx_manage_ufw`, `nyx_ufw_extra_ports` | `true`, `[]` | UFW allows SSH, 80 and `nyx_https_port`; add extra ports here |
-| `nyx_manage_swap`, `nyx_swap_size_mb` | `true`, `2048` | swap file management |
+| `nyx_manage_swap`, `nyx_swap_size_mb` | `true`, host RAM (`ansible_memtotal_mb`) | swap file management; swap defaults to the same size as memory, override with a MiB value if needed |
 | `nyx_modules.*` | see file | `false` removes the module's services from the compose file |
 | `nyx_es_nodes` | 1 master + 3 data | names, roles, heap, memory limit, one data dir each |
 | `nyx_images.*` | see file | image tag per service — the single source of truth |

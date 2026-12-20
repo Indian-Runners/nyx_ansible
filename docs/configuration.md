@@ -96,8 +96,7 @@ all:
               memory: 1536M
 
           nyx_manage_ufw: true
-          nyx_manage_swap: true
-          nyx_swap_size_mb: 2048
+          nyx_manage_swap: true             # 1x RAM swap by default (nyx_swap_size_mb)
 
           nyx_modules:
             kibana: true
@@ -250,8 +249,14 @@ dashboard. Optional seeding knobs:
 - `nyx_manage_ufw` (default `true`), `nyx_ufw_extra_ports` — UFW allows SSH,
   TCP 80 and `nyx_https_port` automatically; list extra ports only when needed
   (for example STOMP if published on a non-loopback address).
-- `nyx_manage_swap`, `nyx_swap_size_mb`, `nyx_docker_users`,
-  `nyx_adminssh_user`.
+- `nyx_manage_swap` (default `true`) creates `/swapfile` and registers it in
+  `/etc/fstab`. `nyx_swap_size_mb` defaults to `ansible_memtotal_mb`, so the
+  swap file has the same size as the host's physical memory. If an existing
+  `/swapfile` has a different size, the role disables/removes it and recreates
+  it; this requires enough free space on `/` for the difference and enough free
+  RAM to disable the old swap safely. Override `nyx_swap_size_mb` with an
+  explicit MiB value when disk space is constrained.
+- `nyx_docker_users`, `nyx_adminssh_user`.
 - `nyx_env.*` — non-secret environment: welcome message/icon, SMTP host and
   addresses, OAuth client IDs/redirects (empty disables a provider), privacy
   notice fields, JupyterLab base URL, Matrix homeserver/room, `cookiesecure`,

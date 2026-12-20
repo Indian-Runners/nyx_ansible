@@ -69,36 +69,115 @@
   register: nyx_swapfile_stat
   when: nyx_manage_swap | bool
 
-- name: Create the swap file
+- name: Compute the desired and current swap file sizes
+  ansible.builtin.set_fact:
+    nyx_swapfile_exists: >-
+      {{ (nyx_swapfile_stat.stat is defined)
+         and (nyx_swapfile_stat.stat.exists | default(false)) }}
+    nyx_swapfile_current_bytes: >-
+      {{ (nyx_swapfile_stat.stat.size | default(0) | int)
+         if (nyx_swapfile_stat.stat is defined) else 0 }}
+    nyx_swapfile_desired_bytes: "{{ (nyx_swap_size_mb | int) * 1048576 }}"
+    nyx_swapfile_size_ok: >-
+      {{ ((nyx_swapfile_stat.stat is defined)
+          and (nyx_swapfile_stat.stat.exists | default(false))
+          and ((nyx_swapfile_stat.stat.size | default(0) | int)
+               == ((nyx_swap_size_mb | int) * 1048576))) }}
+  when: nyx_manage_swap | bool
+
+- name: Read the root filesystem free space
+  ansible.builtin.set_fact:
+    nyx_root_free_bytes: >-
+      {{ (ansible_mounts | default([])
+          | selectattr('mount', 'equalto', '/')
+          | map(attribute='size_available') | first) | default(0) | int }}
+  when: nyx_manage_swap | bool
+
+- name: Ensure there is enough disk space for a swap file sized like memory
+  ansible.builtin.assert:
+    that:
+      - >-
+        (nyx_root_free_bytes | int) >= ((nyx_swapfile_desired_bytes | int)
+        - ((nyx_swapfile_current_bytes | int) if (nyx_swapfile_exists | bool) else 0))
+    fail_msg: >-
+      Not enough free space on / to size the swap file like host memory
+      ({{ nyx_swap_size_mb }} MiB requested, {{ (nyx_root_free_bytes | int / 1048576) | round(0) }} MiB free).
+      Resize the disk or set nyx_swap_size_mb explicitly to a smaller value.
+  when:
+    - nyx_manage_swap | bool
+    - not (nyx_swapfile_size_ok | bool)
+
+- name: Read the active swap devices before resizing
   ansible.builtin.command:
-    argv: [fallocate, -l, "{{ nyx_swap_size_mb }}M", /swapfile]
-    creates: /swapfile
+    argv: [swapon, --show=NAME, --noheadings]
+  register: nyx_active_swap
+  changed_when: false
   when:
     - nyx_manage_swap | bool
-    - not nyx_swapfile_stat.stat.exists
+    - nyx_swapfile_exists | bool
+    - not (nyx_swapfile_size_ok | bool)
 
-- name: Secure and enable the swap file
-  ansible.builtin.shell: |
-    set -eu
-    chmod 600 /swapfile
-    mkswap /swapfile >/dev/null
-    swapon /swapfile
-    grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
-    exit 0
-  args:
-    creates: /etc/.nyx-swap-enabled
+- name: Disable the existing swap file before resizing it
+  ansible.builtin.command:
+    argv: [swapoff, /swapfile]
   when:
     - nyx_manage_swap | bool
-    - not nyx_swapfile_stat.stat.exists
+    - nyx_swapfile_exists | bool
+    - not (nyx_swapfile_size_ok | bool)
+    - "'/swapfile' in nyx_active_swap.stdout"
+  changed_when: true
 
-- name: Mark the swap as enabled
+- name: Remove the old swap file when its size does not match memory
   ansible.builtin.file:
-    path: /etc/.nyx-swap-enabled
-    state: touch
-    mode: "0644"
+    path: /swapfile
+    state: absent
   when:
     - nyx_manage_swap | bool
-    - not nyx_swapfile_stat.stat.exists
+    - nyx_swapfile_exists | bool
+    - not (nyx_swapfile_size_ok | bool)
+
+- name: Create the swap file sized like host memory
+  ansible.builtin.command:
+    argv: [fallocate, -l, "{{ nyx_swap_size_mb | int }}M", /swapfile]
+    creates: /swapfile
+  when: nyx_manage_swap | bool
+
+- name: Secure the swap file
+  ansible.builtin.file:
+    path: /swapfile
+    mode: "0600"
+  when: nyx_manage_swap | bool
+
+- name: Format the new swap file
+  ansible.builtin.command:
+    argv: [mkswap, /swapfile]
+  when:
+    - nyx_manage_swap | bool
+    - not (nyx_swapfile_size_ok | bool)
+  changed_when: true
+
+- name: Read the active swap devices after resizing
+  ansible.builtin.command:
+    argv: [swapon, --show=NAME, --noheadings]
+  register: nyx_active_swap_after
+  changed_when: false
+  when: nyx_manage_swap | bool
+
+- name: Enable the swap file
+  ansible.builtin.command:
+    argv: [swapon, /swapfile]
+  when:
+    - nyx_manage_swap | bool
+    - "'/swapfile' not in nyx_active_swap_after.stdout"
+  changed_when: true
+
+- name: Register the swap file in /etc/fstab
+  ansible.builtin.lineinfile:
+    path: /etc/fstab
+    regexp: '^/swapfile\s+'
+    line: "/swapfile none swap sw 0 0"
+    state: present
+  when: nyx_manage_swap | bool
 
 - name: Allow SSH and HTTPS through the firewall
   community.general.ufw:

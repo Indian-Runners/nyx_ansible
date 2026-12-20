@@ -22,7 +22,9 @@ nyx_adminssh_user: "{{ ansible_user | default('ubuntu') }}"
 nyx_manage_ufw: true
 nyx_ufw_extra_ports: []               # e.g. ["61613/tcp"] for STOMP from the PLCs
 nyx_manage_swap: true
-nyx_swap_size_mb: 2048
+# Default: same size as the host's physical memory. Override with an explicit
+# megabyte count if you deliberately want a different swap size.
+nyx_swap_size_mb: "{{ ansible_memtotal_mb | default(2048) }}"
 nyx_docker_users: ["{{ nyx_adminssh_user }}"]
 
 # ── Modules: false removes the module's services from the compose file ──────
