@@ -1,0 +1,141 @@
+[
+  {
+    "index": "nyx_privilege",
+    "id": "admin",
+    "source": {
+      "name": "admin",
+      "value": "admin"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "admin-config-apps",
+    "source": {
+      "category": "Admin",
+      "config": {
+        "controller": "Config",
+        "download": true,
+        "downloadformat": ["xlsx2"],
+        "queryfilters": []
+      },
+      "icon": "tasks",
+      "order": 20,
+      "privileges": ["admin"],
+      "subcategory": "Configuration",
+      "title": "Apps",
+      "type": "internal"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "admin-users",
+    "source": {
+      "category": "Admin",
+      "config": {
+        "controller": "User",
+        "headercolumns": [],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
+      },
+      "icon": "users",
+      "order": 30,
+      "privileges": ["admin"],
+      "subcategory": "Configuration",
+      "title": "Users",
+      "type": "internal"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "admin-overview",
+    "source": {
+      "category": "Admin",
+      "config": {
+        "controller": "ProcessList",
+        "headercolumns": [],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
+      },
+      "icon": "cogs",
+      "order": 80,
+      "privileges": ["admin"],
+      "subcategory": "Modules",
+      "title": "Overview",
+      "type": "internal"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "admin-privileges",
+    "source": {
+      "category": "Admin",
+      "config": {
+        "headercolumns": [
+          {"field": "_source.name", "title": "Name"},
+          {"field": "_source.value", "title": "Value"}
+        ],
+        "index": "nyx_privilege",
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "queryfilters": [],
+        "writeprivileges": []
+      },
+      "icon": "cogs",
+      "order": 2000,
+      "privileges": ["admin"],
+      "queryBarChecked": true,
+      "queryFilterChecked": false,
+      "subcategory": "Configuration",
+      "title": "Privileges",
+      "type": "generic-table"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-grafana",
+    "source": {
+      "category": "apps",
+      "config": {
+        "headercolumns": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": [],
+        "queryfilters": [],
+        "url": "./grafana/"
+      },
+      "icon": "spider",
+      "order": 1000,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "title": "Grafana",
+      "type": "external"
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-kibana",
+    "source": {
+      "category": "apps",
+      "config": {
+        "headercolumns": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": [],
+        "queryfilters": [],
+        "url": "./kibananyx/"
+      },
+      "icon": "chart-pie",
+      "order": 51,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "title": "Kibana",
+      "type": "external"
+    }
+  }
+]

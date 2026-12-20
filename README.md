@@ -115,8 +115,10 @@ names it resolved.
 1. Waits for `_cluster/health` to answer green or yellow.
 2. Runs the `ilm_bootstrap` one-shot (ILM policy for `nyx_apicalls-*` and `nyx_authfail-*`).
 3. Creates the missing core indices (`nyx_user`, `nyx_app`, `nyx_indice`,
-   `nyx_privilege`, `nyx_filter`, `nyx_translation`, `nyx_datasource`, `nyx_config`)
-   and seeds the UI stylesheet in `nyx_config/_doc/nyx_css` from
+   `nyx_privilege`, `nyx_filter`, `nyx_translation`, `nyx_datasource`, `nyx_config`),
+   seeds the default admin menus/privileges from
+   `roles/nyx_apps/files/seed/nyx_default_config.json` (only when a document is
+   missing), and seeds the UI stylesheet in `nyx_config/_doc/nyx_css` from
    `roles/nyx_apps/files/nyx_css.css`.
 4. Creates the first administrator with the generated `admin_password` from
    `nyx_secrets` (`mustResetPassword: true`): the first login with that password

@@ -170,6 +170,41 @@
   changed_when: false
   failed_when: not ((nyx_app_mapping.stdout | from_json).acknowledged | default(false))
 
+- name: Load the default NYX configuration seed
+  ansible.builtin.set_fact:
+    nyx_default_config_docs: "{{ lookup('ansible.builtin.file', role_path ~ '/files/seed/nyx_default_config.json') | from_json }}"
+
+- name: Seed the default NYX configuration documents
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/{{ item.index }}/_doc/{{ item.id }}?op_type=create"
+    stdin: "{{ item.source | to_json }}"
+  loop: "{{ nyx_default_config_docs }}"
+  loop_control:
+    label: "{{ item.index }}/{{ item.id }}"
+  register: nyx_seed_docs
+  changed_when: >-
+    nyx_seed_docs.stdout is defined
+    and ((nyx_seed_docs.stdout | from_json).result | default('')) == 'created'
+  failed_when: >-
+    nyx_seed_docs.stdout is defined
+    and ((nyx_seed_docs.stdout | from_json).status | default(201)) not in [200, 201]
+    and (((nyx_seed_docs.stdout | from_json).error | default({})).type | default('')) != 'version_conflict_engine_exception'
+
 # ── 3b. UI CSS document (/api/v1/ui_css reads nyx_config/_doc/nyx_css) ──────
 - name: Read the UI CSS document
   ansible.builtin.command:
