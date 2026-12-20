@@ -12,6 +12,7 @@
 vault_amqc_password: ""        # ActiveMQ admin / STOMP password
 vault_pg_password: ""          # PostgreSQL postgres password
 vault_jupyter_token: ""        # JupyterLab token
+vault_admin_password: ""       # NYX admin password (first login forces a reset)
 
 # Supplied by the operator (no random default makes sense)
 vault_smtp_password: ""          # nyx_rest_helper SMTP

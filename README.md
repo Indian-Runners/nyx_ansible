@@ -98,9 +98,11 @@ Never in git. `nyx_secrets` resolves each credential as:
 
 1. `vault_<name>` from the ansible-vault encrypted `group_vars/vault.yml` (if non-empty);
 2. otherwise the host store `{{ nyx_base_dir }}/.nyx-secrets.yml` (root, 0600);
-3. for `amqc_password`, `pg_password`, `jupyter_token` a random value is generated
-   on first run and then reused **forever** — rotating one locks the services out
-   of that credential, the store and PostgreSQL/ActiveMQ data keep the old one;
+3. for `amqc_password`, `pg_password`, `jupyter_token` and `admin_password` a
+   random value is generated on first run and then reused **forever** — rotating
+   one locks the services out of that credential, the store and
+   PostgreSQL/ActiveMQ data keep the old one (the admin password is stored hashed
+   in Elasticsearch once applied);
 4. the operator-supplied keys (`smtp_password`, `grafana_api_key`, `matrix_token`,
    S3 keys, OAuth client secrets) default to empty.
 
@@ -113,9 +115,13 @@ names it resolved.
 1. Waits for `_cluster/health` to answer green or yellow.
 2. Runs the `ilm_bootstrap` one-shot (ILM policy for `nyx_apicalls-*` and `nyx_authfail-*`).
 3. Creates the missing core indices (`nyx_user`, `nyx_app`, `nyx_indice`,
-   `nyx_privilege`, `nyx_filter`, `nyx_translation`, `nyx_datasource`, `nyx_config`).
-4. Creates the first administrator **without a password** (`mustResetPassword: true`):
-   the account is closed until its owner chooses one through the console.
+   `nyx_privilege`, `nyx_filter`, `nyx_translation`, `nyx_datasource`, `nyx_config`)
+   and seeds the UI stylesheet in `nyx_config/_doc/nyx_css` from
+   `roles/nyx_apps/files/nyx_css.css`.
+4. Creates the first administrator with the generated `admin_password` from
+   `nyx_secrets` (`mustResetPassword: true`): the first login with that password
+   forces the owner to choose a new one. Retrieve it on the host with
+   `sudo grep '^admin_password:' /data/nyx/.nyx-secrets.yml`.
 5. When `nyx_config_bundle` is set: mints a one-off admin session in Redis
    (`nyx_tok_<token>`, 10 min), plans the import (dry run), applies it with
    `?apply=1`, then deletes the key. The bundle is the promotable design export

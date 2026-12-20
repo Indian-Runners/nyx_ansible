@@ -149,7 +149,76 @@
   when: item.stdout | trim == '404'
   changed_when: true
 
-# ── 4. The first administrator: closed until its owner chooses a password ────
+- name: Map the menu order field on nyx_app
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - '{"properties":{"order":{"type":"long"}}}'
+      - "{{ nyx_es_url }}/nyx_app/_mapping"
+  register: nyx_app_mapping
+  changed_when: false
+  failed_when: not ((nyx_app_mapping.stdout | from_json).acknowledged | default(false))
+
+# ── 3b. UI CSS document (/api/v1/ui_css reads nyx_config/_doc/nyx_css) ──────
+- name: Read the UI CSS document
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - "{{ nyx_es_url }}/nyx_config/_doc/nyx_css"
+  register: nyx_css_doc_raw
+  changed_when: false
+  failed_when: false
+
+- name: Load the desired UI CSS
+  ansible.builtin.set_fact:
+    nyx_css_content: "{{ lookup('ansible.builtin.file', role_path ~ '/files/nyx_css.css') }}"
+
+- name: Seed the UI CSS document
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/nyx_config/_doc/nyx_css"
+    stdin: "{{ {'file': nyx_css_content} | to_json }}"
+  register: nyx_css_set
+  when: >-
+    not ((nyx_css_doc_raw.stdout | from_json).found | default(false)
+         and (((nyx_css_doc_raw.stdout | from_json)._source.file | default('')) == nyx_css_content))
+  changed_when: true
+  failed_when: >-
+    nyx_css_set.stdout is defined
+    and (nyx_css_set.stdout | from_json).result not in ['created', 'updated']
+
+# ── 4. The first administrator: generated password, reset at first login ─────
 - name: Check the administrator account
   ansible.builtin.command:
     argv:
@@ -191,6 +260,100 @@
     stdin: "{{ lookup('ansible.builtin.template', 'seed/admin-user.json.j2') }}"
   when: nyx_admin_probe.stdout | trim == '404'
   changed_when: true
+
+- name: Read the administrator account
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - "{{ nyx_es_url }}/nyx_user/_doc/{{ nyx_admin.login }}"
+  register: nyx_admin_doc
+  changed_when: false
+  failed_when: false
+  no_log: true
+
+- name: Check whether the administrator has a password
+  ansible.builtin.set_fact:
+    nyx_admin_needs_password: "{{ ((nyx_admin_doc.stdout | from_json)._source.password | default('')) | length == 0 }}"
+  no_log: true
+
+- name: Set the generated administrator password
+  when: nyx_admin_needs_password | bool
+  block:
+    - name: Generate a one-off admin session token
+      ansible.builtin.set_fact:
+        nyx_admin_session_token: "{{ lookup('ansible.builtin.password', '/dev/null length=32 chars=hexdigits') }}"
+      no_log: true
+
+    - name: Mint the session in Redis (nyx_tok_<token>, 10 min)
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -p
+          - "{{ nyx_stack_project }}"
+          - -f
+          - "{{ nyx_compose_file }}"
+          - exec
+          - -T
+          - redis
+          - redis-cli
+          - SET
+          - "nyx_tok_{{ nyx_admin_session_token }}"
+          - '{"login":"ansible-admin","privileges":["admin"],"mustResetPassword":false}'
+          - EX
+          - "600"
+      changed_when: false
+      no_log: true
+
+    - name: Apply the generated administrator password
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - --network
+          - "{{ nyx_docker_network }}"
+          - "{{ nyx_curl_image }}"
+          - -sS
+          - -X
+          - POST
+          - -H
+          - "Content-Type: application/json"
+          - -H
+          - "Authorization: Bearer {{ nyx_admin_session_token }}"
+          - --data-binary
+          - "{{ {'login': nyx_admin.login, 'new_password': nyx_sec.admin_password} | to_json }}"
+          - "{{ nyx_api_url }}/api/v1/cred/resetpassword"
+      register: nyx_admin_password_result
+      changed_when: true
+      failed_when: (nyx_admin_password_result.stdout | from_json).error != ''
+      no_log: true
+  always:
+    - name: Remove the one-off admin session from Redis
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - -p
+          - "{{ nyx_stack_project }}"
+          - -f
+          - "{{ nyx_compose_file }}"
+          - exec
+          - -T
+          - redis
+          - redis-cli
+          - DEL
+          - "nyx_tok_{{ nyx_admin_session_token }}"
+      changed_when: false
+      failed_when: false
+      when: nyx_admin_session_token is defined
+      no_log: true
 
 # ── 5. Configuration bundle (screens, index rules, privileges, translations) ─
 - name: Check the configuration bundle on the controller

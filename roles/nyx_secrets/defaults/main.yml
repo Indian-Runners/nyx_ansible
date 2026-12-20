@@ -11,6 +11,7 @@ nyx_generated_secret_names:
   - amqc_password
   - pg_password
   - jupyter_token
+  - admin_password
 
 # Keys that have no generated default: empty unless the vault supplies them.
 nyx_optional_secret_names:
