@@ -108,7 +108,6 @@ all:
             cerebro: false
             jupylab: true
             logs: true
-            controls: false
             prometheus: true
             monitor_docker: true
             jasper: true
@@ -185,7 +184,7 @@ Optional modules that need additional data/secrets:
 
 - `ssh_attacks` needs the GeoIP databases under the module directory;
 - `jupylab` pulls `snuids/jupyterlab:v1.1.0`;
-- `redis_commander`, `cerebro`, `kaoto`, `controls` and `nodered` have no
+- `redis_commander`, `cerebro`, `kaoto` and `nodered` have no
   external prerequisite but add containers/resource usage.
 
 A disabled module disappears from the rendered compose file. With

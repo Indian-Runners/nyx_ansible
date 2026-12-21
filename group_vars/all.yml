@@ -41,7 +41,6 @@ nyx_modules:
   cerebro: true
   jupylab: false
   logs: true
-  controls: false
   prometheus: true
   monitor_docker: true
   jasper: true
@@ -100,7 +99,6 @@ nyx_images:
   cerebro: lmenezes/cerebro:0.9.4
   jupylab: snuids/jupyterlab:v1.1.0
   nyx_logs: snuids/nyx_logs:v1.5
-  nyx_controls: snuids/nyx_controls:v1.5
   amqc: snuids/activemq-amqcmonitoring:v6.3.3
   redis: redis:7.4.2-alpine
   redis_commander: rediscommander/redis-commander@sha256:19cd0c49f418779fa2822a0496c5e6516d0c792effc39ed20089e6268477e40a

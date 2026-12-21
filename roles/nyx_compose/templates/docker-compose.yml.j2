@@ -221,13 +221,6 @@ services:
       - {{ nyx_base_dir }}/logs:/logs
     logging: *default-logging
 {% endif %}
-{% if nyx_modules.controls %}
-
-  nyx_controls:
-    image: {{ nyx_images.nyx_controls }}
-    restart: unless-stopped
-    logging: *default-logging
-{% endif %}
 
   #########################################################################
   # BROKER

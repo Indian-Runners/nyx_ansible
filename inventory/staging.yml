@@ -20,7 +20,6 @@ all:
       cerebro: true
       jupylab: false
       logs: true
-      controls: false
       prometheus: true
       monitor_docker: true
       jasper: false

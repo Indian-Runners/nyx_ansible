@@ -17,7 +17,6 @@ nyx_modules:
   cerebro: true
   jupylab: true
   logs: true
-  controls: true
   prometheus: true
   monitor_docker: true
   jasper: true

@@ -23,7 +23,6 @@ all:
       cerebro: false
       jupylab: false
       logs: true
-      controls: false
       prometheus: false
       monitor_docker: false
       jasper: false

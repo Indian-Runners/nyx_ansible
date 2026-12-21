@@ -100,7 +100,7 @@ Mandatory: Elasticsearch, Redis, ActiveMQ, PostgreSQL, nginx and the NYX core
 (`nyx_restapi`, `nyx_rest_helper`, `nyx_ui_v3`, `nyx_lambda_1`, `nyx_ws_server`,
 `nyx_reportrunner_1`, `nyx_scheduler`, `camelworker1`, `ilm_bootstrap`).
 Toggleable: `kibana`, `kibananyx`, `grafana` (with `grafananyx` + `grafana_db_syncer`),
-`nodered`, `kaoto` (+ `kaoto_files`), `cerebro`, `jupylab`, `logs`, `controls`,
+`nodered`, `kaoto` (+ `kaoto_files`), `cerebro`, `jupylab`, `logs`,
 `prometheus` (with `cadvisor`, `node-exporter`, `elasticsearch_exporter`,
 `alertmanager`), `monitor_docker`, `jasper`, `converter`,
 `ssh_attacks`, `redis_commander`.
