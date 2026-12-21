@@ -382,7 +382,6 @@ services:
       # Matches the worker directory name and the Kaoto file link
       # (/kaoto/files/?worker=camelworker1&file=camelworker1.camel.yaml).
       - workflow=camelworker1
-      - CAMEL_WORKER_VERSION={{ nyx_images.camelworker1.split(':')[1] }}
     volumes:
       - {{ nyx_base_dir }}/logs/camels/camel1:/app/logs
       - {{ nyx_base_dir }}/camels/camelworker1/camel-context.xml:/app/camel-context.xml
