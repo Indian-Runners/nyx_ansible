@@ -75,12 +75,17 @@ services:
       ELASTICSEARCH_HOSTS: "http://elasticsearch:9200"
       SERVER_BASEPATH: "/kibana"
       SERVER_REWRITEBASEPATH: "false"
+      SERVER_PUBLICBASEURL: "https://{{ nyx_domain }}/kibana"
       XPACK_SECURITY_ENABLED: "false"
+      XPACK_SECURITY_SHOWINSECURECLUSTERWARNING: "false"
       XPACK_GRAPH_ENABLED: "false"
       XPACK_REPORTING_ENABLED: "true"
       XPACK_MONITORING_ENABLED: "true"
       XPACK_ML_ENABLED: "false"
       XPACK_SECURITY_AUDIT_ENABLED: "true"
+      TELEMETRY_BANNER: "false"
+      TELEMETRY_OPTIN: "false"
+      TELEMETRY_ALLOWCHANGINGOPTINSTATUS: "false"
       TZ: "{{ nyx_timezone }}"
     restart: unless-stopped
     logging: *default-logging
