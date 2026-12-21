@@ -24,5 +24,4 @@ all:
       monitor_docker: true
       jasper: false
       converter: false
-      ssh_attacks: false
       redis_commander: false

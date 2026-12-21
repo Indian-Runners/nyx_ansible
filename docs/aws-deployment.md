@@ -161,7 +161,6 @@ all:
             monitor_docker: true
             jasper: true
             converter: true
-            ssh_attacks: false
             redis_commander: false
 
           nyx_verify_min_containers: 20

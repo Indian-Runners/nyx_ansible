@@ -2136,7 +2136,7 @@
       "type": "prometheus",
       "uid": "${datasource}"
      },
-     "expr": "topk(12, sum by (name) (container_memory_working_set_bytes{name=~\"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|node-exporter|monitor_docker|nodered|camelworker1|nyx_lambda_1|nyx_ws_server|nyx-jasper-creator|nyx_reportscheduler|nyx_reportrunner_1|nyx_rest_helper|ssh-attacks\", image!=\"\"}))",
+     "expr": "topk(12, sum by (name) (container_memory_working_set_bytes{name=~\"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|node-exporter|monitor_docker|nodered|camelworker1|nyx_lambda_1|nyx_ws_server|nyx-jasper-creator|nyx_reportscheduler|nyx_reportrunner_1|nyx_rest_helper\", image!=\"\"}))",
      "legendFormat": "{{name}}",
      "instant": false,
      "range": true
@@ -2200,7 +2200,7 @@
       "type": "prometheus",
       "uid": "${datasource}"
      },
-     "expr": "topk(10, sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|node-exporter|monitor_docker|nodered|camelworker1|nyx_lambda_1|nyx_ws_server|nyx-jasper-creator|nyx_reportscheduler|nyx_reportrunner_1|nyx_rest_helper|ssh-attacks\", image!=\"\"}[5m])))",
+     "expr": "topk(10, sum by (name) (rate(container_cpu_usage_seconds_total{name=~\"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|node-exporter|monitor_docker|nodered|camelworker1|nyx_lambda_1|nyx_ws_server|nyx-jasper-creator|nyx_reportscheduler|nyx_reportrunner_1|nyx_rest_helper\", image!=\"\"}[5m])))",
      "legendFormat": "{{name}}",
      "instant": false,
      "range": true
@@ -2260,7 +2260,7 @@
       "type": "prometheus",
       "uid": "${datasource}"
      },
-     "expr": "changes(container_start_time_seconds{name=~\"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|node-exporter|monitor_docker|nodered|camelworker1|nyx_lambda_1|nyx_ws_server|nyx-jasper-creator|nyx_reportscheduler|nyx_reportrunner_1|nyx_rest_helper|ssh-attacks\"}[1h])",
+     "expr": "changes(container_start_time_seconds{name=~\"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|node-exporter|monitor_docker|nodered|camelworker1|nyx_lambda_1|nyx_ws_server|nyx-jasper-creator|nyx_reportscheduler|nyx_reportrunner_1|nyx_rest_helper\"}[1h])",
      "legendFormat": "{{name}}",
      "instant": false,
      "range": true
@@ -2324,7 +2324,7 @@
       "type": "prometheus",
       "uid": "${datasource}"
      },
-     "expr": "topk(8, sum by (name) (rate(container_network_transmit_bytes_total{name=~\"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|node-exporter|monitor_docker|nodered|camelworker1|nyx_lambda_1|nyx_ws_server|nyx-jasper-creator|nyx_reportscheduler|nyx_reportrunner_1|nyx_rest_helper|ssh-attacks\"}[5m])))",
+     "expr": "topk(8, sum by (name) (rate(container_network_transmit_bytes_total{name=~\"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|node-exporter|monitor_docker|nodered|camelworker1|nyx_lambda_1|nyx_ws_server|nyx-jasper-creator|nyx_reportscheduler|nyx_reportrunner_1|nyx_rest_helper\"}[5m])))",
      "legendFormat": "{{name}} — émis",
      "instant": false,
      "range": true
@@ -2335,7 +2335,7 @@
       "type": "prometheus",
       "uid": "${datasource}"
      },
-     "expr": "topk(8, sum by (name) (rate(container_network_receive_bytes_total{name=~\"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|node-exporter|monitor_docker|nodered|camelworker1|nyx_lambda_1|nyx_ws_server|nyx-jasper-creator|nyx_reportscheduler|nyx_reportrunner_1|nyx_rest_helper|ssh-attacks\"}[5m])))",
+     "expr": "topk(8, sum by (name) (rate(container_network_receive_bytes_total{name=~\"docker-compose-.+|prometheus|cadvisor|grafana.*|elasticsearch_exporter|node-exporter|monitor_docker|nodered|camelworker1|nyx_lambda_1|nyx_ws_server|nyx-jasper-creator|nyx_reportscheduler|nyx_reportrunner_1|nyx_rest_helper\"}[5m])))",
      "legendFormat": "{{name}} — reçu",
      "instant": false,
      "range": true

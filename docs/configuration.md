@@ -112,7 +112,6 @@ all:
             monitor_docker: true
             jasper: true
             converter: true
-            ssh_attacks: false
             redis_commander: false
 
       vars:
@@ -182,7 +181,6 @@ Recommended pairings:
 
 Optional modules that need additional data/secrets:
 
-- `ssh_attacks` needs the GeoIP databases under the module directory;
 - `jupylab` pulls `snuids/jupyterlab:v1.1.0`;
 - `redis_commander`, `cerebro`, `kaoto` and `nodered` have no
   external prerequisite but add containers/resource usage.

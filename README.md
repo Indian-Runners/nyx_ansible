@@ -207,7 +207,7 @@ environment-specific values belong in a gitignored local inventory such as
 `grafana_db_syncer`), `nodered`, `kaoto` (+ `kaoto_files`), `cerebro`,
 `jupylab`, `logs`, `prometheus` (with `cadvisor`, `node-exporter`,
 `elasticsearch_exporter`, `alertmanager`), `monitor_docker`, `jasper`,
-`converter`, `ssh_attacks`, `redis_commander`.
+`converter`, `redis_commander`.
 
 The base install ships a single Camel worker (`camelworker1`, YAML routes under
 `camels/camelworker1/routes/`). When `kaoto` is enabled, the seeded console
@@ -321,8 +321,6 @@ inventory override), followed by `playbooks/deploy.yml`.
   `roles/nyx_compose/files/grafana-dashboards/` via the file provider;
   `grafana_db_syncer` mirrors the database into `grafananyx` for the read-only
   default apps (up to one minute delay).
-- `ssh_attacks` needs operator-provided GeoIP databases under its module
-  directory.
 - `jupylab` pulls `snuids/jupyterlab:v1.1.0`; ensure the image is available or
   override `nyx_images.jupylab` for your registry.
 - Some legacy nginx locations are not gated per module (see *Modules*).

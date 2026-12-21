@@ -27,7 +27,6 @@ all:
       monitor_docker: false
       jasper: false
       converter: false
-      ssh_attacks: false
       redis_commander: false
     nyx_es_nodes:
       - { name: elasticsearch, hostname: SingleNode, node_name: MainNode, roles: '["master","data","ingest"]', heap: 1g, memory: 2G }

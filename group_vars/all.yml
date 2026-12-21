@@ -45,7 +45,6 @@ nyx_modules:
   monitor_docker: true
   jasper: true
   converter: true
-  ssh_attacks: false
   redis_commander: true
 
 # ── Elasticsearch topology ──────────────────────────────────────────────────
@@ -120,7 +119,6 @@ nyx_images:
   elasticsearch_exporter: prometheuscommunity/elasticsearch-exporter:v1.11.0
   alertmanager: prom/alertmanager:v0.34.2
   nyx_jasper_creator: snuids/nyx-jasper-creator:1.0.22
-  ssh_attacks: snuids/ssh-attacks:v1.0.0
 
 nyx_pull_images: true                 # compose pull policy: always / missing
 nyx_remove_orphans: true              # a module switched off has its containers removed

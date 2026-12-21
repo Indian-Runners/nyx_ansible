@@ -45,9 +45,6 @@ nyx_layout_dirs:
   - "{{ nyx_base_dir }}/ilm"
   # metrics
   - "{{ nyx_base_dir }}/node_exporter_textfile"
-  # optional modules
-  - "{{ nyx_base_dir }}/ssh-attacks/state"
-  - "{{ nyx_base_dir }}/ssh-attacks/geolite2"
 
 # One data + one config directory per Elasticsearch node, named after the node.
 nyx_layout_es_dirs: >-

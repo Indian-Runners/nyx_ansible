@@ -6,7 +6,6 @@ nyx_tls_email: admin@example.org
 nyx_tls_cert_file: fullchain4.pem   # certbot archive number reached by renewal
 nyx_tls_key_file: privkey4.pem
 nyx_amqc_bind_ip: 127.0.0.1         # e.g. a Tailscale address the PLCs publish to STOMP on
-nyx_ssh_attacks_hostname: nyx-host-01
 nyx_modules:
   kibana: true
   kibananyx: true
@@ -21,7 +20,6 @@ nyx_modules:
   monitor_docker: true
   jasper: true
   converter: true
-  ssh_attacks: true
   redis_commander: true
 nyx_env:
   welcome_message: NYX Monitoring Platform
