@@ -641,6 +641,34 @@
     and not ((nyx_kibana_dashboard_import.stdout | from_json).success | default(false))
   when: nyx_modules.kibana | default(false)
 
+- name: Import the demo map Kibana dashboard
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - POST
+      - -H
+      - "kbn-xsrf: true"
+      - -F
+      - "file=@-;filename=nyx-demo-sites-globe.ndjson;type=application/ndjson"
+      - "{{ nyx_kibana_url }}/api/saved_objects/_import?overwrite=true"
+    stdin: "{{ lookup('ansible.builtin.file', role_path ~ '/files/kibana/nyx-demo-sites-globe.ndjson') }}"
+  register: nyx_kibana_demo_map_import
+  changed_when: >-
+    nyx_kibana_demo_map_import.stdout is defined
+    and (nyx_kibana_demo_map_import.stdout | from_json).success | default(false)
+  failed_when: >-
+    nyx_kibana_demo_map_import.stdout is defined
+    and not ((nyx_kibana_demo_map_import.stdout | from_json).success | default(false))
+  when: nyx_modules.kibana | default(false)
+
 - name: Point the Kibana external app to the standard /kibana/ route
   ansible.builtin.command:
     argv:

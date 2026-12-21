@@ -55,7 +55,7 @@ host -> nyx_layout -> tls -> nyx_secrets -> nyx_compose -> nyx_apps -> nyx_verif
 | NYX core | `nyx_restapi`, `nyx_rest_helper`, `nyx_ui_v3`, `nyx_lambda_1`, `nyx_ws_server`, `nyx_reportrunner_1`, `nyx_scheduler`, `camelworker1`, `ilm_bootstrap` |
 | Applications | Kibana, KibanaNYX, Grafana, GrafanaNYX, Cerebro, JupyterLab, Node-RED, Kaoto + `kaoto_files`, Redis Commander, Jasper report creator, Gotenberg converter |
 | Monitoring | Prometheus, cAdvisor, node-exporter, Elasticsearch exporter, Alertmanager, `monitor_docker` |
-| Console defaults | Admin/configuration screens, Camel routes screen with Kaoto links, Demo menu (Map Demo, LandingPage, Postgres, Calls), Logs, Docker, Activity, Lambdas, Monitoring and example reports |
+| Console defaults | Admin/configuration screens, Camel routes screen with Kaoto links, Demo menu (Map Demo with its Kibana 3D globe dashboard, LandingPage, Postgres, Calls), Logs, Docker, Activity, Lambdas, Monitoring and example reports |
 
 ## Requirements
 

@@ -956,5 +956,37 @@
         "iconfunction": ""
       }
     }
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-kibana-globe",
+    "source": {"area": "menus", "item": "Kibana Globe 3D", "en": "Kibana Globe 3D", "fr": "Kibana Globe 3D"}
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-demo-kibana-globe",
+    "source": {
+      "category": "Demo",
+      "subcategory": "Map Demo",
+      "type": "kibana",
+      "title": "Kibana Globe 3D",
+      "icon": "globe",
+      "order": 10208,
+      "privileges": ["admin"],
+      "queryBarChecked": false,
+      "queryFilterChecked": false,
+      "timeSelectorChecked": false,
+      "timeSelectorType": "day",
+      "config": {
+        "kibanaId": "nyx-demo-sites-globe-dashboard",
+        "url": "./kibananyx/app/dashboards#/view/nyx-demo-sites-globe-dashboard?embed=true&_g=(refreshInterval:(pause:!t,value:0),time:(from:now-7d,mode:quick,to:now))",
+        "shorturl": "./kibananyx/app/dashboards#/view/nyx-demo-sites-globe-dashboard?embed=true&_g=(refreshInterval:(pause:!t,value:0),time:(from:now-7d,mode:quick,to:now))",
+        "headercolumns": [],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
+      }
+    }
   }
 ]

@@ -983,7 +983,7 @@
               "type": "keyword"
             },
             "location": {
-              "type": "keyword"
+              "type": "geo_point"
             }
           }
         }
