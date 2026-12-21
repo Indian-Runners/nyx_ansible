@@ -110,7 +110,7 @@ nyx_images:
   nyx_reportrunner_1: snuids/nyx-reportrunner:v1.9.36
   nyx_scheduler: snuids/nyx_reportscheduler:v1.0.13
   nyx_ws_server: snuids/nyx_ws_server:v1.2.5
-  camelworker1: snuids/camel4:v1.11
+  camelworker1: snuids/camel4:v1.13
   nginx: openresty/openresty:alpine
   monitor_docker: snuids/nyxmonitordocker:v1.1.2
   prometheus: prom/prometheus:v3.8.1

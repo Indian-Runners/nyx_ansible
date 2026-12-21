@@ -10,7 +10,7 @@
       steps:
         - setBody:
             simple:
-              expression: '{"error": "OK", "type": "lifesign", "module": "CamelWorker1", "version": "${env:CAMEL_WORKER_VERSION}", "alive": 1, "eventtype": "lifesign"}'
+              expression: '{"error": "OK", "type": "lifesign", "module": "CamelWorker1", "version": "${properties:nyx.worker.version}", "alive": 1, "eventtype": "lifesign"}'
         - to:
             uri: "log:worker1"
         - to:
