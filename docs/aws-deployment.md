@@ -157,7 +157,6 @@ all:
             cerebro: false
             jupylab: true
             logs: true
-            controls: false
             prometheus: true
             monitor_docker: true
             jasper: true
