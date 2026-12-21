@@ -105,7 +105,7 @@ nyx_images:
   postgres: postgres:18.7
   nyx_restapi: snuids/nyx_rest:v3.23.5
   nyx_rest_helper: snuids/nyx_rest_helper:v3.23.5
-  nyx_ui_v3: snuids/nyx_ui:v3.6.66
+  nyx_ui_v3: snuids/nyx_ui:v3.6.67
   nyx_lambda_1: snuids/nyx_lambda:v1.6.6
   nyx_converter: gotenberg/gotenberg:9.9.2-libreoffice
   nyx_reportrunner_1: snuids/nyx-reportrunner:v1.9.36
