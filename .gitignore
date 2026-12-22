@@ -11,3 +11,4 @@ group_vars/vault.yml
 *.key
 inventory/*.local.yml
 host_vars/*.local.yml
+.DS_Store
