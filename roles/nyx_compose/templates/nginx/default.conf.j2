@@ -670,10 +670,6 @@ server {
                  return
               end
 
-              if string.match( ngx.var.request_uri,"_msearch") then 
-		 ngx.req.read_body()
-                 red:set("nyx_kib_msearch"..tok,ngx.var.request_body)
-              end 
 	   }
 	  proxy_pass $kibananyx_upstream;
           proxy_redirect off;
