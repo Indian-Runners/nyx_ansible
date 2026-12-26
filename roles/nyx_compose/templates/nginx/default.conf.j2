@@ -1118,4 +1118,9 @@ server {
       }
     }
 {% endif %}
+
+    # Extension routes: a file dropped in {{ nyx_base_dir }}/nginx/extra/*.conf by its own
+    # installer (e.g. nyx_airport: /airport/ and /btrs/) is included in this server block.
+    # A glob that matches nothing is valid nginx, so a plain platform install just has none.
+    include /etc/nginx/conf.d/extra/*.conf;
 }

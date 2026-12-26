@@ -9,6 +9,8 @@ nyx_layout_dirs:
   # nginx + certificates staging
   - "{{ nyx_base_dir }}/nginx"
   - "{{ nyx_base_dir }}/nginx/snippets"
+  # extension routes included by default.conf (e.g. /var/.../nginx/extra/airport.conf)
+  - "{{ nyx_base_dir }}/nginx/extra"
   # logs
   - "{{ nyx_base_dir }}/logs"
   - "{{ nyx_base_dir }}/logs/nginx"
