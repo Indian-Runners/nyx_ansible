@@ -112,7 +112,7 @@ nyx_images:
   nyx_ws_server: snuids/nyx_ws_server:v1.2.5
   camelworker1: snuids/camel4:v1.13
   nginx: openresty/openresty:alpine
-  monitor_docker: snuids/nyxmonitordocker:v1.1.2
+  monitor_docker: snuids/nyxmonitordocker:v1.1.3
   prometheus: prom/prometheus:v3.8.1
   cadvisor: gcr.io/cadvisor/cadvisor:v0.55.1
   node_exporter: prom/node-exporter:v1.10.2
