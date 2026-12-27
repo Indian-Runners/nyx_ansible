@@ -568,7 +568,8 @@
     - id: app-camel-routes
       doc:
         category: Camel
-        subcategory: Routes
+        subcategory: Monitor
+        title: Camel monitor
     - id: app-map-demo
       doc:
         category: Demo
@@ -707,7 +708,78 @@
     mode: "0644"
   register: nyx_example_lambda_file
 
-- name: Publish the JupyterLab external app with its token
+- name: Publish the AMQC external app with its autologin URL
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/nyx_app/_doc/app-amqc"
+    stdin: >-
+      {{ {'category': 'apps',
+          'config': {'headercolumns': [], 'tableFieldsToDownload': [], 'tableFieldsToFilter': [],
+                     'writeprivileges': [], 'queryfilters': [],
+                     'url': './amqc/AMQC/index.html?brokerip=' ~ nyx_domain
+                            ~ '&brokerport=' ~ (nyx_https_port | string)
+                            ~ '&login=' ~ nyx_env.amqc_login
+                            ~ '&encryptedpassword=' ~ (nyx_sec.amqc_password | b64encode)
+                            ~ '&urlprefix=amqc/&autologin=true&stompprefix=/amqc/ws'},
+          'icon': 'regular/envelope', 'order': 54, 'privileges': ['admin'],
+          'queryBarChecked': false, 'queryFilterChecked': false,
+          'title': 'AMQC', 'type': 'external'} | to_json }}
+  register: nyx_amqc_app
+  changed_when: false
+  failed_when: >-
+    nyx_amqc_app.stdout is defined
+    and ((nyx_amqc_app.stdout | from_json).result | default('')) not in ['created', 'updated']
+  no_log: true
+
+- name: Publish the Redis Commander external app
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/nyx_app/_doc/app-redis"
+    stdin: >-
+      {{ {'category': 'apps',
+          'config': {'headercolumns': [], 'tableFieldsToDownload': [], 'tableFieldsToFilter': [],
+                     'writeprivileges': [], 'queryfilters': [],
+                     'url': './rediscom/'},
+          'icon': 'cube', 'order': 1150, 'privileges': ['admin'],
+          'queryBarChecked': false, 'queryFilterChecked': false,
+          'title': 'Redis', 'type': 'external'} | to_json }}
+  register: nyx_redis_app
+  changed_when: false
+  failed_when: >-
+    nyx_redis_app.stdout is defined
+    and ((nyx_redis_app.stdout | from_json).result | default('')) not in ['created', 'updated']
+  no_log: false
+  when: nyx_modules.redis_commander | default(false)
+
+- name: Publish the Jupyter external app with its token
   ansible.builtin.command:
     argv:
       - docker
@@ -732,7 +804,7 @@
                      'url': './jupylab/?token=' ~ nyx_sec.jupyter_token},
           'icon': 'code', 'order': 1000, 'privileges': ['admin'],
           'queryBarChecked': false, 'queryFilterChecked': false,
-          'title': 'JupyterLab', 'type': 'external'} | to_json }}
+          'title': 'Jupyter', 'type': 'external'} | to_json }}
   register: nyx_jupyterlab_app
   changed_when: false
   failed_when: >-

@@ -181,7 +181,7 @@ Recommended pairings:
 
 Optional modules that need additional data/secrets:
 
-- `jupylab` pulls `snuids/jupyterlab:v1.1.0`;
+- `jupylab` (enabled by default) pulls `snuids/jupyterlab:v1.1.0`;
 - `redis_commander`, `cerebro`, `kaoto` and `nodered` have no
   external prerequisite but add containers/resource usage.
 
@@ -228,13 +228,13 @@ does not reset a password that already exists in Elasticsearch.
 
 `nyx_apps` seeds the default menu/app configuration, translations, examples
 (Logs, Docker, Activity, Calls, Lambdas, the dedicated Camel menu with its
-Camel routes screen, the dedicated Demo menu with Map Demo, LandingPage,
-Postgres and Calls, Kaoto, JupyterLab, Monitoring, example reports) and the
-Docker stats Kibana dashboard. The Camel
-routes screen (`controller: CamelRoutes`) reads `nyx_route_info-*`, which the
-Node-RED `ROUTE_STATUS` flow feeds from the single base Camel worker; its Kaoto
-links target `camels/camelworker1/routes/camelworker1.camel.yaml`. Optional
-seeding knobs:
+Camel routes generic table and Camel monitor screen, the dedicated Demo menu
+with Map Demo, LandingPage, Postgres and Calls, Kaoto, AMQC, Jupyter,
+Monitoring, example reports) and the Docker stats Kibana dashboard. The
+Camel monitor (`controller: CamelRoutes`) and the Camel routes table both read
+`nyx_route_info-*`, which the Node-RED `ROUTE_STATUS` flow feeds from the
+single base Camel worker; the monitor's Kaoto links target
+`camels/camelworker1/routes/camelworker1.camel.yaml`. Optional seeding knobs:
 
 - `nyx_config_bundle`: controller path to a `nyx-config-bundle` JSON exported
   from an existing instance; it is imported through the validated API.

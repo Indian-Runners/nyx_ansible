@@ -55,7 +55,7 @@ host -> nyx_layout -> tls -> nyx_secrets -> nyx_compose -> nyx_apps -> nyx_verif
 | NYX core | `nyx_restapi`, `nyx_rest_helper`, `nyx_ui_v3`, `nyx_lambda_1`, `nyx_ws_server`, `nyx_reportrunner_1`, `nyx_scheduler`, `camelworker1`, `ilm_bootstrap` |
 | Applications | Kibana, KibanaNYX, Grafana, GrafanaNYX, Cerebro, JupyterLab, Node-RED, Kaoto + `kaoto_files`, Redis Commander, Jasper report creator, Gotenberg converter |
 | Monitoring | Prometheus, cAdvisor, node-exporter, Elasticsearch exporter, Alertmanager, `monitor_docker` |
-| Console defaults | Admin/configuration screens, Camel routes screen with Kaoto links, Demo menu (Map Demo with its Kibana 3D globe dashboard, LandingPage, Postgres, Calls), Logs, Docker, Activity, Lambdas, Monitoring and example reports |
+| Console defaults | Admin/configuration screens, Camel routes table and Camel monitor screens with Kaoto links, AMQC and Jupyter apps, Demo menu (Map Demo with its Kibana 3D globe dashboard, LandingPage, Postgres, Calls), Logs, Docker, Activity, Lambdas, Monitoring and example reports |
 
 ## Requirements
 
@@ -210,12 +210,15 @@ environment-specific values belong in a gitignored local inventory such as
 `converter`, `redis_commander`.
 
 The base install ships a single Camel worker (`camelworker1`, YAML routes under
-`camels/camelworker1/routes/`). When `kaoto` is enabled, the seeded console
-includes the **Kaoto** external app and a dedicated **Camel** menu with the
-**Camel routes** controller screen; each route row links to
-`camelworker1.camel.yaml` in Kaoto. The Node-RED flow collects the worker's
-`ROUTE_STATUS` publications into `nyx_route_info-*` for that screen. A single
-`monitor_docker` instance monitors the host's Docker daemon.
+`camels/camelworker1/routes/`). The seeded console includes the **Kaoto**
+external app and a dedicated **Camel** menu with two screens: the **Camel
+routes** generic table (raw `nyx_route_info-*` documents) and the **Camel
+monitor** controller screen (`controller: CamelRoutes`), whose route rows link
+to `camelworker1.camel.yaml` in Kaoto. The Node-RED flow collects the worker's
+`ROUTE_STATUS` publications into `nyx_route_info-*` for both screens. The
+**AMQC** and **Jupyter** external apps are seeded by default too (`jupylab` is
+enabled by default); a single `monitor_docker` instance monitors the host's
+Docker daemon.
 
 A disabled module disappears from `docker-compose.yml`; with
 `nyx_remove_orphans: true` its containers are removed. Some legacy nginx
@@ -257,7 +260,8 @@ handling a secret uses `no_log: true`.
    and demo data from `roles/nyx_apps/files/seed/nyx_default_config.json`.
 6. Seeds the UI stylesheet in `nyx_config/_doc/nyx_css`, the Docker stats
    Kibana dashboard when `kibana` is enabled, the example lambda notebook,
-   the JupyterLab external app when enabled, and the PostgreSQL demo schema/data.
+   the AMQC external app with autologin, the Jupyter external app when
+   enabled, and the PostgreSQL demo schema/data.
 7. Creates the first administrator account with the generated `admin_password`;
    the first login forces a password reset.
 8. When `nyx_config_bundle` is set, mints a short-lived admin session in Redis,
@@ -321,6 +325,6 @@ inventory override), followed by `playbooks/deploy.yml`.
   `roles/nyx_compose/files/grafana-dashboards/` via the file provider;
   `grafana_db_syncer` mirrors the database into `grafananyx` for the read-only
   default apps (up to one minute delay).
-- `jupylab` pulls `snuids/jupyterlab:v1.1.0`; ensure the image is available or
-  override `nyx_images.jupylab` for your registry.
+- `jupylab` (enabled by default) pulls `snuids/jupyterlab:v1.1.0`; ensure the
+  image is available or override `nyx_images.jupylab` for your registry.
 - Some legacy nginx locations are not gated per module (see *Modules*).

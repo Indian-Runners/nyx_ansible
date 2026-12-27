@@ -56,6 +56,64 @@
     - dashboards/dashboards.yml
   notify: Reconcile the stack
 
+- name: Check the existing REST API environment file
+  ansible.builtin.stat:
+    path: "{{ nyx_config_dir }}/nyx/restapi.env"
+  register: nyx_restapi_env_stat
+
+# Re-running the playbook must not erase a sign-in provider that was configured
+# on the host when the inventory leaves the provider variables empty. The
+# previous values are only kept for blank variables: an explicit inventory or
+# vault value always wins.
+- name: Preserve the existing GitHub sign-in settings when no new values are configured
+  when: nyx_restapi_env_stat.stat.exists
+  block:
+    - name: Read the existing REST API environment file
+      ansible.builtin.slurp:
+        src: "{{ nyx_config_dir }}/nyx/restapi.env"
+      register: nyx_restapi_env_slurp
+      no_log: true
+
+    - name: Keep the existing GitHub provider values
+      ansible.builtin.set_fact:
+        nyx_env: >-
+          {{ nyx_env | combine({
+               'github_redirect_uri': (nyx_env.github_redirect_uri | default(''))
+                 or nyx_existing_github_redirect_uri,
+               'github_client_id': (nyx_env.github_client_id | default(''))
+                 or nyx_existing_github_client_id,
+               'github_unknown_accounts': (nyx_env.github_unknown_accounts | default(''))
+                 or nyx_existing_github_unknown_accounts
+             }) }}
+        nyx_sec: >-
+          {{ (nyx_sec | default({})) | combine({
+               'github_client_secret': (nyx_sec.github_client_secret | default(''))
+                 or nyx_existing_github_client_secret
+             }) }}
+      vars:
+        nyx_restapi_env_text: "{{ nyx_restapi_env_slurp.content | b64decode }}"
+        nyx_existing_github_redirect_uri: >-
+          {{ nyx_restapi_env_text.splitlines()
+             | select('match', '^GITHUB_REDIRECT_URI=')
+             | map('regex_replace', '^GITHUB_REDIRECT_URI=', '')
+             | list | first | default('') }}
+        nyx_existing_github_client_id: >-
+          {{ nyx_restapi_env_text.splitlines()
+             | select('match', '^GITHUB_CLIENT_ID=')
+             | map('regex_replace', '^GITHUB_CLIENT_ID=', '')
+             | list | first | default('') }}
+        nyx_existing_github_client_secret: >-
+          {{ nyx_restapi_env_text.splitlines()
+             | select('match', '^GITHUB_CLIENT_SECRET=')
+             | map('regex_replace', '^GITHUB_CLIENT_SECRET=', '')
+             | list | first | default('') }}
+        nyx_existing_github_unknown_accounts: >-
+          {{ nyx_restapi_env_text.splitlines()
+             | select('match', '^GITHUB_UNKNOWN_ACCOUNTS=')
+             | map('regex_replace', '^GITHUB_UNKNOWN_ACCOUNTS=', '')
+             | list | first | default('') }}
+      no_log: true
+
 - name: 'Render the service environment files (0600: they hold credentials)'
   ansible.builtin.template:
     src: "{{ item.src }}"

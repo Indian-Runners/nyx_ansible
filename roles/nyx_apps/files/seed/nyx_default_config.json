@@ -481,9 +481,9 @@
     "id": "app-camel-routes",
     "source": {
       "category": "Camel",
-      "subcategory": "Routes",
+      "subcategory": "Monitor",
       "type": "internal",
-      "title": "Camel routes",
+      "title": "Camel monitor",
       "icon": "route",
       "order": 1003,
       "privileges": ["admin", "camel"],
@@ -500,6 +500,35 @@
         "window_minutes": 60,
         "refresh_seconds": 5,
         "stale_seconds": 30
+      }
+    }
+  },
+  {
+    "index": "nyx_app",
+    "id": "app-camel-routes-table",
+    "source": {
+      "category": "Camel",
+      "subcategory": "Routes",
+      "type": "generic-table",
+      "title": "Camel routes",
+      "icon": "horse",
+      "order": 1004,
+      "privileges": ["admin", "camel"],
+      "queryBarChecked": true,
+      "queryFilterChecked": false,
+      "config": {
+        "index": "nyx_route_info-*",
+        "headercolumns": [
+          {"field": "workflow", "title": "Workflow", "type": "text"},
+          {"field": "RouteId", "title": "Route", "type": "text"},
+          {"field": "State", "title": "State", "type": "text"},
+          {"field": "MeanProcessingTime", "title": "Time", "type": "long"},
+          {"field": "ExchangesTotal", "title": "Exchanges", "type": "long"}
+        ],
+        "queryfilters": [],
+        "tableFieldsToDownload": [],
+        "tableFieldsToFilter": [],
+        "writeprivileges": []
       }
     }
   },
@@ -705,8 +734,18 @@
   },
   {
     "index": "nyx_translation",
+    "id": "menu-monitor",
+    "source": {"area": "menus", "item": "Monitor", "en": "Monitor", "fr": "Moniteur"}
+  },
+  {
+    "index": "nyx_translation",
     "id": "menu-camel-routes",
     "source": {"area": "menus", "item": "Camel routes", "en": "Camel routes", "fr": "Routes Camel"}
+  },
+  {
+    "index": "nyx_translation",
+    "id": "menu-camel-monitor",
+    "source": {"area": "menus", "item": "Camel monitor", "en": "Camel monitor", "fr": "Moniteur Camel"}
   },
   {
     "index": "nyx_translation",
