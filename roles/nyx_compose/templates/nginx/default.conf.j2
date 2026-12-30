@@ -129,16 +129,28 @@ server {
     # add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';" always;
 
 #========= ACTIVEMQ MONITORING
+# Session-gated: any account holding `amqc` (or admin) reaches AMQC. The broker
+# API is also protected inside the AMQC service, which refuses calls without
+# Basic credentials; the guard below keeps anonymous traffic away from both
+# the static console and its /amqc/api/ proxy.
 
     location = /amqc {
-      return 302 /amqc/;
+      include /etc/nginx/conf.d/snippets/amqc_guard.conf;
+      content_by_lua_block {
+        ngx.redirect("/amqc/", 302)
+      }
     }
 
     location = /amqc/ {
-      return 302 /amqc/AMQC/index.html?brokerip=$host&brokerport=443&brokername=localhost&urlprefix=amqc/;
+      include /etc/nginx/conf.d/snippets/amqc_guard.conf;
+      content_by_lua_block {
+        ngx.redirect("/amqc/AMQC/index.html?brokerip=" .. ngx.var.host
+                     .. "&brokerport=443&brokername=localhost&urlprefix=amqc/", 302)
+      }
     }
 
     location = /amqc/ws {
+      include /etc/nginx/conf.d/snippets/amqc_guard.conf;
       rewrite ^/amqc/ws$ / break;
       proxy_set_header Host $host;
       proxy_set_header X-Real-IP $remote_addr;
@@ -160,6 +172,7 @@ server {
 
     location ^~ /amqc/api/ {
       rewrite ^/amqc/api/(.*)$ /api/$1 break;
+      include /etc/nginx/conf.d/snippets/amqc_guard.conf;
       proxy_hide_header Access-Control-Allow-Origin;
       proxy_hide_header Access-Control-Allow-Credentials;
       proxy_hide_header Access-Control-Allow-Methods;
@@ -200,6 +213,7 @@ server {
 
     location ^~ /amqc/ {
       rewrite ^/amqc/(.*)$ /$1 break;
+      include /etc/nginx/conf.d/snippets/amqc_guard.conf;
       proxy_set_header Host $host;
       proxy_set_header X-Real-IP $remote_addr;
       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
