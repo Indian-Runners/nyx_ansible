@@ -29,6 +29,7 @@ nyx_es_url: http://elasticsearch:9200
 # only written when absent, so a live edit (Kaoto routes, Node-RED flows)
 # survives the next playbook run.
 nyx_static_files:
+  - { src: nginx/snippets/amqc_guard.conf, dest: "{{ nyx_base_dir }}/nginx/snippets/amqc_guard.conf", mode: "0644" }
   - { src: nginx/snippets/kaoto_guard.conf, dest: "{{ nyx_base_dir }}/nginx/snippets/kaoto_guard.conf", mode: "0644" }
   - { src: ilm/bootstrap.sh, dest: "{{ nyx_base_dir }}/ilm/bootstrap.sh", mode: "0755" }
   - { src: camels/camelworker1/camel-context.xml, dest: "{{ nyx_base_dir }}/camels/camelworker1/camel-context.xml", mode: "0644" }

@@ -98,7 +98,7 @@ nyx_images:
   cerebro: lmenezes/cerebro:0.9.4
   jupylab: snuids/jupyterlab:v1.1.0
   nyx_logs: snuids/nyx_logs:v1.5
-  amqc: snuids/activemq-amqcmonitoring:v6.3.3
+  amqc: snuids/activemq-amqcmonitoring:v6.3.4
   redis: redis:7.4.2-alpine
   redis_commander: rediscommander/redis-commander@sha256:19cd0c49f418779fa2822a0496c5e6516d0c792effc39ed20089e6268477e40a
   postgres: postgres:18.7
