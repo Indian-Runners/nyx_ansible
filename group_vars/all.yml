@@ -118,7 +118,7 @@ nyx_images:
   node_exporter: prom/node-exporter:v1.10.2
   elasticsearch_exporter: prometheuscommunity/elasticsearch-exporter:v1.11.0
   alertmanager: prom/alertmanager:v0.34.2
-  nyx_jasper_creator: snuids/nyx-jasper-creator:1.0.24
+  nyx_jasper_creator: snuids/nyx-jasper-creator:1.0.25
 
 nyx_pull_images: true                 # compose pull policy: always / missing
 nyx_remove_orphans: true              # a module switched off has its containers removed
