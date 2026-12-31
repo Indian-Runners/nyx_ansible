@@ -12,7 +12,19 @@
     <jmxAgent id="agent"/>
   </camelContext>
 
-  <bean id="jms" class="org.apache.camel.component.activemq.ActiveMQComponent">
+  <!-- Connexion ActiveMQ nommee : le clientID est celui visible dans la console
+       ActiveMQ. SingleConnectionFactory impose une seule connexion physique pour
+       eviter deux connexions avec le meme clientID. -->
+  <bean id="amqConnectionFactory" class="org.apache.activemq.ActiveMQConnectionFactory">
     <property name="brokerURL" value="tcp://amqc:61616"/>
+    <property name="clientID" value="CamelWorker1"/>
+  </bean>
+
+  <bean id="jmsConnectionFactory" class="org.springframework.jms.connection.SingleConnectionFactory">
+    <property name="targetConnectionFactory" ref="amqConnectionFactory"/>
+  </bean>
+
+  <bean id="jms" class="org.apache.camel.component.activemq.ActiveMQComponent">
+    <property name="connectionFactory" ref="jmsConnectionFactory"/>
   </bean>
 </beans>
