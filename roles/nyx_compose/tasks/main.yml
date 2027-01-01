@@ -125,6 +125,27 @@
   when: item.module is not defined or (nyx_modules[item.module] | default(false))
   notify: Reconcile the stack
 
+- name: Ensure Elasticsearch S3 snapshot keystores exist
+  ansible.builtin.command:
+    argv:
+      - "{{ nyx_base_dir }}/scripts/ensure_es_s3_keystore.sh"
+      - "{{ nyx_base_dir }}/{{ item.name }}-config"
+      - "{{ nyx_images.elasticsearch }}"
+  environment:
+    S3_ACCESS_KEY: "{{ nyx_sec.s3_access_key | default('') }}"
+    S3_SECRET_KEY: "{{ nyx_sec.s3_secret_key | default('') }}"
+    NYX_ES_S3_FORCE_KEYSTORE: "{{ nyx_es_s3_force_keystore_update | default(false) | ternary('1', '0') }}"
+  loop: "{{ nyx_es_nodes }}"
+  loop_control:
+    label: "{{ item.name }}"
+  register: nyx_es_keystore_result
+  changed_when: "'changed' in nyx_es_keystore_result.stdout"
+  no_log: true
+  when:
+    - nyx_es_s3_bucket | default('') | length > 0
+    - (nyx_sec.s3_access_key | default('')) | length > 0
+    - (nyx_sec.s3_secret_key | default('')) | length > 0
+
 - name: Render the compose file
   ansible.builtin.template:
     src: docker-compose.yml.j2
@@ -225,6 +246,78 @@
         | reject('equalto', true)
         | list | length == 0
     fail_msg: "An Elasticsearch index template was refused; see the task output above."
+
+- name: Configure the Elasticsearch S3 snapshot repository
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -f
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/_snapshot/nyx-snapshots"
+    stdin: "{{ nyx_es_snapshot_repository | to_json }}"
+  vars:
+    nyx_es_snapshot_repository:
+      type: s3
+      settings: >-
+        {{ {'bucket': nyx_es_s3_bucket,
+            'region': nyx_es_s3_region,
+            'base_path': nyx_es_s3_base_path,
+            'compress': true}
+           | combine({'endpoint': nyx_es_s3_endpoint} if (nyx_es_s3_endpoint | default('') | length > 0) else {}) }}
+  changed_when: false
+  when: nyx_es_s3_bucket | default('') | length > 0
+
+- name: Configure the Elasticsearch snapshot lifecycle policy
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - -i
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -f
+      - -X
+      - PUT
+      - -H
+      - "Content-Type: application/json"
+      - --data-binary
+      - "@-"
+      - "{{ nyx_es_url }}/_slm/policy/daily-snapshots"
+    stdin: "{{ lookup('ansible.builtin.file', role_path ~ '/files/slm/daily-snapshots.json') }}"
+  changed_when: false
+  when: nyx_es_s3_bucket | default('') | length > 0
+
+- name: Verify the Elasticsearch S3 snapshot repository
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --network
+      - "{{ nyx_docker_network }}"
+      - "{{ nyx_curl_image }}"
+      - -sS
+      - -f
+      - -X
+      - POST
+      - "{{ nyx_es_url }}/_snapshot/nyx-snapshots/_verify"
+  changed_when: false
+  when: nyx_es_s3_bucket | default('') | length > 0
 
 - name: Apply the file changes before anything downstream needs the stack
   ansible.builtin.meta: flush_handlers

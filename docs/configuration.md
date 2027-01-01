@@ -200,6 +200,12 @@ replace it in inventory with a single node, as in the example above. Keep
 `roles` valid for a single-node cluster (`["master", "data", "ingest"]`).
 Leave enough RAM for the other containers and the OS.
 
+Set `nyx_es_s3_bucket` (and optionally `nyx_es_s3_region`,
+`nyx_es_s3_base_path`, `nyx_es_s3_endpoint`) to enable nightly S3 snapshots
+through the `nyx-snapshots` repository and the `daily-snapshots` SLM policy.
+The credentials come from `vault_s3_access_key` / `vault_s3_secret_key` (or
+the host secret store) and are written into each Elasticsearch node's keystore.
+
 ### 3.5 First administrator and seeded applications
 
 `nyx_admin` controls the first `nyx_user` document:

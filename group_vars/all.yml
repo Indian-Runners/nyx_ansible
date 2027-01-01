@@ -75,6 +75,14 @@ nyx_es_nodes:
     heap: 2g
     memory: 6G
 
+# ── Elasticsearch S3 snapshots ──────────────────────────────────────────────
+# Leave the bucket empty to disable S3 snapshots. The S3 keys come from the
+# vault or the host secret store (s3_access_key / s3_secret_key).
+nyx_es_s3_bucket: ""
+nyx_es_s3_region: eu-central-1
+nyx_es_s3_base_path: elasticsearch
+nyx_es_s3_endpoint: ""
+
 # ── TLS ─────────────────────────────────────────────────────────────────────
 nyx_tls_mode: letsencrypt             # letsencrypt | selfsigned | none
 nyx_tls_email: admin@example.org

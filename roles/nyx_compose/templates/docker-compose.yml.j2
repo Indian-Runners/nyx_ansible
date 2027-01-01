@@ -43,6 +43,9 @@ services:
         hard: 65536
     volumes:
       - "{{ nyx_base_dir }}/{{ n.name }}:/usr/share/elasticsearch/data"
+{% if nyx_es_s3_bucket | default('') %}
+      - "{{ nyx_base_dir }}/{{ n.name }}-config/elasticsearch.keystore:/usr/share/elasticsearch/config/elasticsearch.keystore"
+{% endif %}
     deploy:
       resources:
         limits:
