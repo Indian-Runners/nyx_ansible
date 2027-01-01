@@ -84,8 +84,8 @@ server {
     client_max_body_size 100M;
     gzip on;
     gzip_vary on;
-    gzip_min_length 1024;
-    gzip_proxied any;
+    gzip_min_length 50000;
+    gzip_proxied expired no-cache no-store private auth;
     gzip_types text/plain text/css text/xml text/javascript application/x-javascript application/javascript application/xml application/json image/svg+xml;
     # Niveau 6 : ces fichiers sont servis a chaque ouverture de la console, le CPU par requete
     # est negligeable devant les octets evites.
@@ -129,28 +129,16 @@ server {
     # add_header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline';" always;
 
 #========= ACTIVEMQ MONITORING
-# Session-gated: any account holding `amqc` (or admin) reaches AMQC. The broker
-# API is also protected inside the AMQC service, which refuses calls without
-# Basic credentials; the guard below keeps anonymous traffic away from both
-# the static console and its /amqc/api/ proxy.
 
     location = /amqc {
-      include /etc/nginx/conf.d/snippets/amqc_guard.conf;
-      content_by_lua_block {
-        ngx.redirect("/amqc/", 302)
-      }
+      return 302 /amqc/;
     }
 
     location = /amqc/ {
-      include /etc/nginx/conf.d/snippets/amqc_guard.conf;
-      content_by_lua_block {
-        ngx.redirect("/amqc/AMQC/index.html?brokerip=" .. ngx.var.host
-                     .. "&brokerport=443&brokername=localhost&urlprefix=amqc/", 302)
-      }
+      return 302 /amqc/AMQC/index.html?brokerip=$host&brokerport=443&brokername=localhost&urlprefix=amqc/;
     }
 
     location = /amqc/ws {
-      include /etc/nginx/conf.d/snippets/amqc_guard.conf;
       rewrite ^/amqc/ws$ / break;
       proxy_set_header Host $host;
       proxy_set_header X-Real-IP $remote_addr;
@@ -172,7 +160,6 @@ server {
 
     location ^~ /amqc/api/ {
       rewrite ^/amqc/api/(.*)$ /api/$1 break;
-      include /etc/nginx/conf.d/snippets/amqc_guard.conf;
       proxy_hide_header Access-Control-Allow-Origin;
       proxy_hide_header Access-Control-Allow-Credentials;
       proxy_hide_header Access-Control-Allow-Methods;
@@ -213,7 +200,6 @@ server {
 
     location ^~ /amqc/ {
       rewrite ^/amqc/(.*)$ /$1 break;
-      include /etc/nginx/conf.d/snippets/amqc_guard.conf;
       proxy_set_header Host $host;
       proxy_set_header X-Real-IP $remote_addr;
       proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
@@ -413,13 +399,13 @@ server {
                  return
               end
                  
-              tok=ngx.var.cookie_nyx_kibana
+              local tok = ngx.var.cookie_nyx_kibana or ngx.var.cookie_nyx_kibananyx
               if not tok then
                  ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
                  return
               end
                  
-              rediskey="nyx_kibana_"..tok
+              local rediskey = "nyx_kibana_"..tok
               local res, err = red:get(rediskey)
               if not res then
                  ngx.exit(ngx.HTTP_CONFLICT)
@@ -453,13 +439,13 @@ server {
                  return
               end
 
-              tok=ngx.var.cookie_nyx_kibana
+              local tok = ngx.var.cookie_nyx_grafana or ngx.var.cookie_nyx_grafananyx or ngx.var.cookie_nyx_kibananyx
               if not tok then
                  ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
                  return
               end
 
-              rediskey="nyx_grafana_"..tok
+              local rediskey = "nyx_grafana_"..tok
               local res, err = red:get(rediskey)
               if not res then
                  ngx.exit(ngx.HTTP_CONFLICT)
@@ -497,13 +483,13 @@ server {
                  return
               end
 
-              tok=ngx.var.cookie_nyx_kibana
+              local tok = ngx.var.cookie_nyx_grafananyx or ngx.var.cookie_nyx_kibananyx
               if not tok then
                  ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
                  return
               end
 
-              rediskey="nyx_grafananyx_"..tok
+              local rediskey = "nyx_grafana_"..tok
               local res, err = red:get(rediskey)
               if not res then
                  ngx.exit(ngx.HTTP_CONFLICT)
@@ -548,13 +534,13 @@ server {
                  return
               end
 
-              tok=ngx.var.cookie_nyx_cerebro
+              local tok = ngx.var.cookie_nyx_cerebro or ngx.var.cookie_nyx_kibananyx
               if not tok then
                  ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
                  return
               end
 
-              rediskey="nyx_cerebro_"..tok
+              local rediskey = "nyx_cerebro_"..tok
               local res, err = red:get(rediskey)
               if not res then
                  ngx.exit(ngx.HTTP_CONFLICT)
@@ -586,10 +572,10 @@ server {
 
 	         resolver 127.0.0.11 valid=5s ipv6=off;
             access_by_lua_block{
-              url = ngx.var.request_uri
+              local url = ngx.var.request_uri
 
 
-              args, err = ngx.req.get_uri_args()
+              local args, err = ngx.req.get_uri_args()
 
 
 
@@ -666,13 +652,13 @@ server {
                  return
               end
            
-    	      tok=ngx.var.cookie_nyx_kibananyx
+    	      local tok = ngx.var.cookie_nyx_kibananyx
 	      if not tok then
                  ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
                  return
               end
 
-              rediskey="nyx_tok_"..tok
+              local rediskey = "nyx_tok_"..tok
               local res, err = red:get(rediskey)
               if not res then
                  ngx.exit(ngx.HTTP_CONFLICT)
@@ -886,13 +872,13 @@ server {
                  return
               end
 
-              tok=ngx.var.cookie_nyx_kibana
+              local tok = ngx.var.cookie_nyx_kibana or ngx.var.cookie_nyx_kibananyx
               if not tok then
                  ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
                  return
               end
 
-              rediskey="nyx_kibana_"..tok
+              local rediskey = "nyx_kibana_"..tok
               local res, err = red:get(rediskey)
               if not res then
                  ngx.exit(ngx.HTTP_CONFLICT)
@@ -988,13 +974,13 @@ server {
            return
         end
 
-        tok=ngx.var.cookie_nyx_kibananyx
+        local tok = ngx.var.cookie_nyx_kibananyx
         if not tok then
            ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
            return
         end
 
-        rediskey="nyx_tok_"..tok
+        local rediskey = "nyx_tok_"..tok
         local res, err = red:get(rediskey)
         if not res then
            ngx.exit(ngx.HTTP_CONFLICT)
@@ -1054,13 +1040,13 @@ server {
                  return
               end
 
-              tok=ngx.var.cookie_nyx_kibananyx
+              local tok = ngx.var.cookie_nyx_kibananyx
               if not tok then
                  ngx.exit(ngx.HTTP_NOT_ACCEPTABLE)
                  return
               end
 
-              rediskey="nyx_nodered_"..tok
+              local rediskey = "nyx_nodered_"..tok
               local res, err = red:get(rediskey)
               if not res then
                  ngx.exit(ngx.HTTP_CONFLICT)
